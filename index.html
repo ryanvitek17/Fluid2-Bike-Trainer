@@ -83,15 +83,39 @@ dialog h2{margin-top:0}
 .choice.sel{border-color:var(--blue);background:#1b3a55}
 .choice b{display:block}.choice span{font-size:13px;color:var(--muted)}
 .hero{font-size:44px;text-align:center;margin:4px 0}
-.sp-now{display:flex;gap:10px;align-items:center;margin-top:10px}
-.sp-now img{width:56px;height:56px;border-radius:6px;object-fit:cover;background:var(--panel2);flex:none}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mbtn{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;text-align:left;background:var(--panel2);border:1px solid var(--border);min-width:0;transition:border-color .15s,background .15s}
+.mbtn:active{transform:scale(.98)}
+.mbtn .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
+.mbtn.yt .ic{background:#ff0033}.mbtn.sp .ic{background:#1ed760}
+.mbtn .tx{min-width:0;flex:1}.mbtn .tx b{display:block;font-size:16px;line-height:1.2}
+.mbtn .tx span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.mbtn .chev{color:var(--muted);font-size:22px;transition:transform .2s;flex:none}
+.mbtn.sp.on{border-color:#1ed760;background:#173528}.mbtn.sp.on .chev{transform:rotate(90deg)}
+.mbtns.solo{grid-template-columns:1fr}
+.sp-panel{margin-top:12px;padding:14px;border-radius:14px;background:linear-gradient(180deg,#14302a,#122133 70%);border:1px solid #24473c}
+.sp-connect{text-align:center}.sp-connect p{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:1.4}
+.sp-cta{background:#1ed760;border:0;color:#06130c;font-weight:700;border-radius:24px;padding:11px 26px}
+.sp-now{display:flex;gap:12px;align-items:center}
+.sp-now img{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#0e1a28;flex:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .sp-now .tt{min-width:0;flex:1}.sp-now .tt b,.sp-now .tt div{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sp-ctl{display:flex;gap:8px;margin-top:8px}.sp-ctl button{flex:1;font-size:18px;padding:8px}
-.sp-tabs{display:flex;gap:6px;margin-top:10px}.sp-tabs button{flex:1}.sp-tabs button.on{outline:1px solid var(--blue);color:var(--blue)}
-.sp-list{max-height:300px;overflow:auto;margin-top:8px}
-.sp-it{display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--border);cursor:pointer}
-.sp-it img{width:40px;height:40px;border-radius:4px;object-fit:cover;background:var(--panel2);flex:none}
-.sp-it div{min-width:0}.sp-it b,.sp-it span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-it span{font-size:12px;color:var(--muted)}
+.sp-now .tt b{font-size:16px}.sp-now .tt div{font-size:13px;color:var(--muted);margin-top:2px}
+.sp-ctl{display:flex;justify-content:center;align-items:center;gap:22px;margin:12px 0 4px}
+.sp-ctl button{width:44px;height:44px;border-radius:50%;padding:0;display:grid;place-items:center;background:transparent;border:0;color:var(--text)}
+.sp-ctl button.big{width:56px;height:56px;background:#fff;color:#0b1422}
+.sp-dev{text-align:center;font-size:12px;color:var(--muted);min-height:16px}
+.sp-tabs{display:flex;gap:4px;margin-top:12px;padding:3px;background:rgba(0,0,0,.25);border-radius:11px}
+.sp-tabs button{flex:1;border:0;background:transparent;padding:7px;font-size:14px;color:var(--muted);border-radius:8px}
+.sp-tabs button.on{background:var(--panel2);color:var(--text);font-weight:600}
+.sp-search{margin-top:8px}.sp-search input{width:100%;border-radius:20px;padding:9px 14px}
+.sp-list{max-height:300px;overflow:auto;margin-top:6px}
+.sp-it{display:flex;gap:10px;align-items:center;padding:7px 6px;border-radius:8px;cursor:pointer}
+.sp-it:active{background:rgba(255,255,255,.06)}
+.sp-it img{width:42px;height:42px;border-radius:6px;object-fit:cover;background:#0e1a28;flex:none}
+.sp-it div{min-width:0}.sp-it b,.sp-it span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-it b{font-weight:500;font-size:14px}.sp-it span{font-size:12px;color:var(--muted)}
+.sp-foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:var(--muted)}
+.sp-foot .link{font-size:12px;color:var(--muted)}
+@media(max-width:430px){.mbtn{padding:10px;gap:9px}.mbtn .ic{width:36px;height:36px;border-radius:10px}.mbtn .chev{display:none}.mbtn .tx b{font-size:15px}}
 .chk{padding:7px 0;border-bottom:1px solid var(--border)}.chk:last-child{border:0}
 .guide ol{padding-left:20px;margin:6px 0}.guide li{margin:5px 0;line-height:1.4}.guide code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px;word-break:break-all}
 .guide details{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-top:8px}.guide summary{cursor:pointer;font-weight:600}
@@ -225,22 +249,28 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th
     <div class="bar"><div id="woBar"></div></div>
   </div>
   <div class="card" id="mediaCard">
-    <div class="row"><b class="grow">🎵 Video & music</b><button class="sm primary" id="watchBtn">▶ YouTube</button><button class="sm" id="mediaToggle">Spotify & links</button></div>
-    <div id="mediaBody" class="hidden">
-      <div id="spBox" class="hidden" style="border-bottom:1px solid var(--border);padding-bottom:12px">
-        <div class="row" style="margin-top:8px"><b class="grow" style="color:#1ed760">Spotify</b><span id="spWho" class="small muted"></span><button class="sm" id="spConn">Connect Spotify</button><button class="sm hidden" id="spOut">Disconnect</button></div>
-        <div id="spMain" class="hidden">
-          <div class="sp-now"><img id="spArt" alt=""><div class="tt"><b id="spTitle">Nothing playing</b><div id="spArtist" class="small muted"></div></div></div>
-          <div class="sp-ctl"><button id="spPrev" aria-label="Previous">⏮</button><button id="spPlay" aria-label="Play or pause">⏯</button><button id="spNext" aria-label="Next">⏭</button></div>
-          <div id="spDev" class="small muted" style="margin-top:6px"></div>
-          <div class="sp-tabs"><button data-sp="playlists" class="on">Playlists</button><button data-sp="recent">Recent</button><button data-sp="search">Search</button></div>
-          <form id="spSearchF" class="row hidden" style="margin-top:8px"><input id="spQ" class="grow" placeholder="Songs, artists, playlists" autocomplete="off"><button class="sm primary">Search</button></form>
-          <div id="spList" class="sp-list"></div>
-        </div>
+    <div class="mbtns">
+      <button class="mbtn yt" id="watchBtn"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span><span class="tx"><b>YouTube</b><span>Watch videos</span></span></button>
+      <button class="mbtn sp hidden" id="spBtn"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 17.5V6l10-2v11.5" fill="none" stroke="#0b1422" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.6" fill="#0b1422"/><circle cx="16.5" cy="15.5" r="2.6" fill="#0b1422"/></svg></span><span class="tx"><b>Spotify</b><span id="spBtnSub">Not connected</span></span><span class="chev">›</span></button>
+    </div>
+    <div id="spBox" class="sp-panel hidden">
+      <div id="spConnView" class="sp-connect">
+        <p>Control Spotify from here so your ride keeps recording. Requires Spotify Premium.</p>
+        <button class="sp-cta" id="spConn">Connect Spotify</button>
       </div>
-      <form id="mediaForm" class="row" style="margin-top:8px"><input id="mediaUrl" class="grow" placeholder="Paste a YouTube or Spotify link" autocapitalize="none" autocomplete="off" inputmode="url"><button class="sm primary" type="submit">Play</button><button class="sm" type="button" id="mediaClose">Close</button></form>
-      <div id="mediaFrame" style="margin-top:8px"></div>
-      <p class="small muted" style="margin-bottom:0">Tap ▶ YouTube to search or browse videos — they play inside the app with your ride stats alongside, so recording keeps going. Connected Spotify plays in the Spotify app while these controls stay here — open Spotify and play anything once before you start. Switching to another app on iPhone pauses recording.</p>
+      <div id="spMain" class="hidden">
+        <div class="sp-now"><img id="spArt" alt=""><div class="tt"><b id="spTitle">Nothing playing</b><div id="spArtist"></div></div></div>
+        <div class="sp-ctl">
+          <button id="spPrev" aria-label="Previous"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 6h2v12H6zM20 6v12L9.5 12z" fill="currentColor"/></svg></button>
+          <button id="spPlay" class="big" aria-label="Play or pause"></button>
+          <button id="spNext" aria-label="Next"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M16 6h2v12h-2zM4 6v12l10.5-6z" fill="currentColor"/></svg></button>
+        </div>
+        <div id="spDev" class="sp-dev"></div>
+        <div class="sp-tabs"><button data-sp="playlists" class="on">Playlists</button><button data-sp="recent">Recent</button><button data-sp="search">Search</button></div>
+        <form id="spSearchF" class="sp-search hidden"><input id="spQ" type="search" enterkeyhint="search" placeholder="Songs, artists, playlists" autocomplete="off"></form>
+        <div id="spList" class="sp-list"></div>
+        <div class="sp-foot"><span id="spWho"></span><button class="link" id="spOut">Disconnect</button></div>
+      </div>
     </div>
   </div>
   <div class="card"><canvas id="chart"></canvas><div class="small muted">White = power · Purple = cadence · Shaded = workout targets</div></div>
@@ -606,7 +636,7 @@ update public.profiles set is_admin = true where email = lower('__OWNER_EMAIL__'
     </div>
   </div>
   <div id="wBrowse">
-    <div class="wb-head"><button id="wbBack">‹ Ride</button><form id="wbForm"><input id="wbQ" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="none" placeholder="Search YouTube or paste a link"><button class="primary" type="submit">Search</button></form><button id="wbNow" class="hidden">▶ Now playing</button></div>
+    <div class="wb-head"><button id="wbBack">‹ Ride</button><form id="wbForm"><input id="wbQ" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="none" placeholder="Search YouTube"><button class="primary" type="submit">Search</button></form><button id="wbNow" class="hidden">▶ Now playing</button></div>
     <div id="wbLive" class="hidden"></div>
     <div id="wbChips" class="chips"></div>
     <div id="wbScroll"><div id="wbMsg" class="msg small"></div><div id="wbGrid" class="vgrid"></div></div>
@@ -954,25 +984,7 @@ function updateUI() {
   if (rec.active && live.lastW && !rec.autoPaused) { const r = live.p3 / tw; box.classList.add(r < .95 ? 'lo' : r > 1.05 ? 'hi' : 'ok'); }
 }
 
-/* ============================ Media (YouTube / Spotify) ============================ */
-function mediaEmbed(u) {
-  u = String(u || '').trim(); let m;
-  const list = (u.match(/[?&]list=([\w-]+)/) || []).at(1);
-  if ((m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})/))) return { type: 'yt', src: `https://www.youtube-nocookie.com/embed/${m.at(1)}?playsinline=1&rel=0${list ? '&list=' + list : ''}` };
-  if (list && /youtu/.test(u)) return { type: 'yt', src: `https://www.youtube-nocookie.com/embed/videoseries?list=${list}&playsinline=1&rel=0` };
-  if ((m = u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/))) return { type: 'sp', kind: m.at(1), src: `https://open.spotify.com/embed/${m.at(1)}/${m.at(2)}` };
-  return null;
-}
-function playMedia(u) {
-  const e = mediaEmbed(u); if (!e) { toast('Paste a YouTube video/playlist link or a Spotify track, album or playlist link.'); return; }
-  gput('mediaUrl', u.trim());
-  if (e.type === 'yt') { wPlayLink(u); return; }
-  const h = e.type === 'yt' ? 'width:100%;aspect-ratio:16/9;max-height:60vh' : `width:100%;height:${e.kind === 'track' || e.kind === 'episode' ? 152 : 352}px`;
-  $('mediaFrame').innerHTML = `<iframe src="${esc(e.src)}" style="${h};border:0;border-radius:12px;display:block" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="Media player"></iframe>`;
-}
-$('mediaToggle').onclick = () => { const b = $('mediaBody'), open = b.classList.toggle('hidden') === false; $('mediaToggle').textContent = open ? 'Hide' : 'Spotify & links'; if (open && !$('mediaUrl').value) $('mediaUrl').value = gget('mediaUrl', ''); };
-$('mediaForm').onsubmit = e => { e.preventDefault(); playMedia($('mediaUrl').value); };
-$('mediaClose').onclick = () => { $('mediaFrame').innerHTML = ''; };
+
 
 /* ============================ YouTube: browse, search, full-screen player with ride overlay ============================ */
 // Search uses the YouTube Data API (about 100 searches/day per project, shared by all riders) — results are cached for 12 h.
@@ -1000,11 +1012,11 @@ async function ytApi(path, params) {
 }
 function ytErr(e) {
   const r = String(e.reason || ''), m = String(e.message || '');
-  if (r === 'nokey') return 'Search and categories need a YouTube API key. Admin: Settings → Help & data → Setup guide, step 10. Meanwhile you can paste any YouTube link above, and use Saved and Recent.';
+  if (r === 'nokey') return 'Search and categories need a YouTube API key. Admin: Settings → Help & data → Setup guide, step 10. Saved and Recent still work.';
   if (r === 'network') return 'Can’t reach YouTube — check your internet connection.';
   if (/quota|rateLimit|dailyLimit/i.test(r)) return 'The app’s daily YouTube search limit has been reached (it resets at midnight Pacific time). Trending categories, Saved, Recent and pasted links still work.';
   if (/keyInvalid|API_KEY_INVALID/i.test(r) || /API key not valid/i.test(m)) return 'The YouTube API key isn’t valid. Check the key in index.html or Settings → Video & overlay.';
-  if (/REFERRER|referer|forbidden/i.test(r + m)) return 'This YouTube key isn’t allowed on this website. In Google Cloud, add ' + APP_URL + '* to the key’s website restrictions.';
+  if (/REFERRER|referer|forbidden/i.test(r + m)) return 'This YouTube key isn’t allowed on this website. In Google Cloud, add ' + location.origin + '/* to the key’s website restrictions.';
   if (/accessNotConfigured|SERVICE_DISABLED/i.test(r) || /has not been used|is disabled/i.test(m)) return 'YouTube Data API v3 isn’t enabled in this key’s Google Cloud project.';
   if (/videoChartNotFound|notFound/i.test(r)) return 'YouTube has no trending list for this category in your region. Try another category, or change the region in Settings → Video & overlay.';
   return 'YouTube: ' + m;
@@ -1228,6 +1240,7 @@ function spErr(e) {
   if (e.status === 429) return 'Spotify is rate-limiting — wait a few seconds.';
   return 'Spotify: ' + e.message;
 }
+const SP_NOART = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#1c2f42"/><path d="M20 32V16l14-3v16" fill="none" stroke="#6f88a3" stroke-width="2.4" stroke-linejoin="round"/><circle cx="17" cy="32" r="3.4" fill="#6f88a3"/><circle cx="31" cy="29" r="3.4" fill="#6f88a3"/></svg>');
 const spImg = imgs => (imgs && imgs.length ? (imgs.at(-1).url || imgs.at(0).url) : '');
 async function spRefreshNow() {
   if (!spTok()) return;
@@ -1236,13 +1249,14 @@ async function spRefreshNow() {
     const it = p && p.item;
     $('spTitle').textContent = it ? it.name : 'Nothing playing';
     $('spArtist').textContent = it ? (it.artists || []).map(a => a.name).join(', ') || (it.show && it.show.name) || '' : 'Start Spotify on your phone, then pick music below.';
-    const art = it ? spImg((it.album && it.album.images) || it.images) : ''; $('spArt').src = art; $('spArt').style.visibility = art ? '' : 'hidden';
-    $('spPlay').textContent = p && p.is_playing ? '⏸' : '▶';
+    const art = it ? spImg((it.album && it.album.images) || it.images) : ''; $('spArt').src = art || SP_NOART;
+    $('spPlay').innerHTML = p && p.is_playing ? '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+    $('spBtnSub').textContent = it ? (p.is_playing ? '♪ ' : '') + it.name : 'Connected';
     $('spDev').textContent = p && p.device ? 'Playing on ' + p.device.name : 'No active Spotify device yet.';
   } catch (e) { $('spDev').textContent = spErr(e); }
 }
 function spRows(items) {
-  $('spList').innerHTML = items.length ? items.map((x, i) => `<div class="sp-it" data-i="${i}">${x.img ? `<img src="${esc(x.img)}" alt="">` : '<img alt="" style="visibility:hidden">'}<div><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></div></div>`).join('') : '<p class="small muted">Nothing here.</p>';
+  $('spList').innerHTML = items.length ? items.map((x, i) => `<div class="sp-it" data-i="${i}"><img src="${esc(x.img || SP_NOART)}" alt=""><div><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></div></div>`).join('') : '<p class="small muted">Nothing here.</p>';
   $$('#spList .sp-it').forEach(el => el.onclick = () => spPlay(items.at(+el.dataset.i)));
 }
 async function spLoad() {
@@ -1271,17 +1285,27 @@ async function spPlay(x) {
   if (dev === null) { try { const d = await spApi('/me/player/devices'); const first = (d.devices || []).at(0); if (first) dev = '?device_id=' + encodeURIComponent(first.id); else dev = ''; } catch (e) { dev = ''; } }
   spCmd('/me/player/play' + dev, 'PUT', x.ctx ? { context_uri: x.ctx } : { uris: [x.uri] });
 }
-function spRender() {
-  $('spBox').classList.toggle('hidden', !SPOTIFY_CLIENT_ID);
-  if (!SPOTIFY_CLIENT_ID) return;
-  const on = !!spTok();
-  $('spConn').classList.toggle('hidden', on); $('spOut').classList.toggle('hidden', !on); $('spMain').classList.toggle('hidden', !on);
-  $('spWho').textContent = on ? (gget('spName', '') || 'Connected') : '';
-  clearInterval(SP.poll);
-  if (on) { spRefreshNow(); spLoad(); SP.poll = setInterval(() => { if (document.visibilityState === 'visible' && !$('mediaBody').classList.contains('hidden')) spRefreshNow(); }, 5000); }
+const spIsOpen = () => !$('spBox').classList.contains('hidden');
+function spSetOpen(open) {
+  $('spBox').classList.toggle('hidden', !open); $('spBtn').classList.toggle('on', open);
+  spRender();
+  if (open && spTok() && !$('spList').children.length) spLoad();
 }
+function spRender() {
+  const has = !!SPOTIFY_CLIENT_ID;
+  $('spBtn').classList.toggle('hidden', !has); $('mediaCard').querySelector('.mbtns').classList.toggle('solo', !has);
+  if (!has) { $('spBox').classList.add('hidden'); return; }
+  const on = !!spTok();
+  $('spConnView').classList.toggle('hidden', on); $('spMain').classList.toggle('hidden', !on);
+  $('spWho').textContent = on ? 'Connected' + (gget('spName', '') ? ' as ' + gget('spName', '') : '') : '';
+  if (!on) $('spBtnSub').textContent = 'Not connected';
+  if (!$('spPlay').innerHTML) $('spPlay').innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
+  clearInterval(SP.poll);
+  if (on) { spRefreshNow(); SP.poll = setInterval(() => { if (document.visibilityState === 'visible') spRefreshNow(); }, spIsOpen() ? 5000 : 20000); }
+}
+$('spBtn').onclick = () => spSetOpen(!spIsOpen());
 $('spConn').onclick = spConnect;
-$('spOut').onclick = () => { gput('spotify', null); gput('spName', ''); spRender(); toast('Spotify disconnected on this device.'); };
+$('spOut').onclick = () => { gput('spotify', null); gput('spName', ''); $('spList').innerHTML = ''; spRender(); toast('Spotify disconnected on this device.'); };
 $('spPrev').onclick = () => spCmd('/me/player/previous', 'POST');
 $('spNext').onclick = () => spCmd('/me/player/next', 'POST');
 $('spPlay').onclick = () => spCmd(SP.state && SP.state.is_playing ? '/me/player/pause' : '/me/player/play', 'PUT');
@@ -1290,10 +1314,10 @@ $('spSearchF').onsubmit = e => { e.preventDefault(); spSearch(); };
 async function spInit() {
   if (spCode) {
     if (spCode.error) toast('Spotify connection cancelled.');
-    else { try { await spTokenReq({ grant_type: 'authorization_code', code: spCode.code, redirect_uri: SP.redirect, code_verifier: gget('spVerifier', '') }); try { const me = await spApi('/me'); gput('spName', me.display_name || me.id || ''); } catch (e) { } toast('Spotify connected 🎵'); if ($('mediaBody').classList.contains('hidden')) $('mediaToggle').click(); } catch (e) { toast(e.message + ' — if you’re not on the app’s Spotify user list, ask the admin to add you.', 8000); } }
+    else { try { await spTokenReq({ grant_type: 'authorization_code', code: spCode.code, redirect_uri: SP.redirect, code_verifier: gget('spVerifier', '') }); try { const me = await spApi('/me'); gput('spName', me.display_name || me.id || ''); } catch (e) { } toast('Spotify connected 🎵'); spInit.open = true; } catch (e) { toast(e.message + ' — if you’re not on the app’s Spotify user list, ask the admin to add you.', 8000); } }
     gput('spVerifier', ''); gput('spState', '');
   }
-  spRender();
+  spRender(); if (spInit.open) spSetOpen(true);
 }
 
 /* ============================ Charts ============================ */
@@ -1537,7 +1561,7 @@ function fillSettings() {
   $('vAutoPause').value = S.vAutoPause ? '1' : '0'; $('vSafe').value = S.vSafe; $('vDur').value = S.vDur;
   $('vRegion').innerHTML = VREGIONS.map(([c, n]) => `<option value="${c}">${n}</option>`).join('') + (VREGIONS.some(r => r.at(0) === S.vRegion) ? '' : `<option value="${esc(S.vRegion)}">${esc(S.vRegion)}</option>`); $('vRegion').value = S.vRegion;
   if (document.activeElement !== $('vKey')) $('vKey').value = S.ytKey || '';
-  $('vKeyInfo').textContent = S.ytKey ? 'Using the key entered above on this device.' : YOUTUBE_API_KEY ? 'Using the app’s built-in YouTube key.' : 'No YouTube key yet — search and categories are off. Pasted links, Saved and Recent still work. Admin: Setup guide, step 10.';
+  $('vKeyInfo').textContent = S.ytKey ? 'Using the key entered above on this device.' : YOUTUBE_API_KEY ? 'Using the app’s built-in YouTube key.' : 'No YouTube key yet — search and categories are off. Saved and Recent still work. Admin: Setup guide, step 10.';
   const fs = new Set(S.vFields || []);
   $('vFields').innerHTML = VFIELDS.map(([k, n]) => `<label class="vf"><input type="checkbox" data-vf="${k}" ${fs.has(k) ? 'checked' : ''}>${esc(n)}</label>`).join('');
   $('vCatList').innerHTML = S.vCats.map((c, i) => `<div class="catrow"><label><input type="checkbox" data-vc-on="${i}" ${c.on ? 'checked' : ''}><span style="min-width:0"><b>${esc(c.name)}</b><div class="q">${c.q ? 'Search: ' + esc(c.q) : 'Trending on YouTube'}</div></span></label><button class="sm" data-vc-up="${i}" aria-label="Move up">↑</button><button class="sm" data-vc-dn="${i}" aria-label="Move down">↓</button>${c.custom ? `<button class="sm danger" data-vc-del="${i}" aria-label="Delete">×</button>` : ''}</div>`).join('');
@@ -1596,7 +1620,7 @@ async function sgStatus() {
   $('sgStatus').innerHTML = rows.join('');
 }
 function openSetupGuide() {
-  ['sgUrl1', 'sgUrl2', 'sgUrl3', 'sgUrl4'].forEach(id => $(id).textContent = location.protocol === 'https:' ? APP_URL : 'https://ryanvitek17.github.io/Fluid2-Bike-Trainer/');
+  ['sgUrl1', 'sgUrl2', 'sgUrl3'].forEach(id => $(id).textContent = location.protocol === 'https:' ? APP_URL : 'https://ryanvitek17.github.io/Fluid2-Bike-Trainer/'); $('sgUrl4').textContent = (location.protocol === 'https:' ? location.origin : 'https://ryanvitek17.github.io') + '/';
   if (!$('sgEmail').value && user) $('sgEmail').value = user.email;
   sgRefreshSql(); $('sgStatus').textContent = 'Checking…'; openDlg('setupDlg'); sgStatus();
 }
