@@ -43,7 +43,12 @@ label input,label select{color:var(--text)}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--border);border-radius:16px;padding:4px 6px 4px 10px;font-size:12px}
 .chip button{background:none;border:0;padding:0 6px;color:var(--muted)}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--red)}.dot.on{background:var(--green)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--red)}.dot.on{background:var(--green)}.dot.wait{background:var(--orange)}.dot.off{background:var(--muted)}
+.chip.st{padding-right:10px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.modes button{text-align:left;padding:12px}.modes button.sel{border-color:var(--blue);background:#1b3a55}.modes b{display:block;margin-bottom:3px}.modes span{font-size:12px;color:var(--muted);line-height:1.35;display:block}
+#sensorHint{flex-basis:100%;margin-top:2px}#sensorHint.ready{color:var(--green)}
+.metrics.withhr{grid-template-columns:repeat(3,minmax(0,1fr))}#mHr{color:#ff8a8f}
+.brrow{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border);font-size:14px}.brrow:last-child{border:0}.brrow .muted{font-size:12px}
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:12px}
 .metric{background:var(--panel);padding:11px 12px;border-radius:12px;border:1px solid var(--border);border-left:4px solid var(--border);min-width:0}
 .metric span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -193,7 +198,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th
 @media(max-width:760px){
   nav{position:fixed;bottom:0;left:0;right:0;background:#101e30;padding:8px 5px calc(8px + var(--sab));border-top:1px solid var(--border);z-index:20}
   nav button{font-size:12px;padding:10px 4px}
-  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metrics,.metrics.withhr{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metrics.withhr .metric:last-child{grid-column:span 2}
+  .modes{grid-template-columns:1fr}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .split{grid-template-columns:1fr}
   .days{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -224,6 +231,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th
     <span class="grow" id="sensorBar"></span>
     <button id="connect" class="primary">Connect sensor</button>
     <button id="demo">Demo</button>
+    <div id="sensorHint" class="small muted hidden"></div>
   </div>
   <div class="card row">
     <select id="rideWorkout" class="grow" aria-label="Workout"></select>
@@ -232,9 +240,10 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th
     <button id="finish" disabled>Finish</button>
     <span id="status" class="muted small"></span>
   </div>
-  <div class="metrics">
+  <div class="metrics" id="metrics">
     <div class="metric" id="mPowBox"><span>Power (est.)</span><strong id="mPow">--</strong> <small>W</small></div>
     <div class="metric"><span>Target</span><strong id="mTgt">--</strong> <small>W</small></div>
+    <div class="metric hidden" id="mHrBox"><span>Heart rate</span><strong id="mHr">--</strong> <small>bpm</small><div class="small muted" id="mHrAvg">avg --</div></div>
     <div class="metric"><span>Cadence</span><strong id="mCad">--</strong> <small>rpm</small><div class="small muted" id="mCadT">&nbsp;</div></div>
     <div class="metric"><span>Speed</span><strong id="mSpd">--</strong> <small class="uSpd">km/h</small><div class="small muted" id="mSpdAvg">avg --</div></div>
     <div class="metric"><span>Moving time</span><strong id="mTime">0:00</strong></div>
@@ -273,7 +282,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th
       </div>
     </div>
   </div>
-  <div class="card"><canvas id="chart"></canvas><div class="small muted">White = power · Purple = cadence · Shaded = workout targets</div></div>
+  <div class="card"><canvas id="chart"></canvas><div class="small muted">White = power · Purple = cadence · Red = heart rate · Shaded = workout targets</div></div>
 </section>
 
 <!-- ============ WORKOUTS ============ -->
@@ -317,6 +326,25 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th
 <!-- ============ SETTINGS ============ -->
 <section id="settings">
   <div class="card" id="acctCard"></div>
+  <div class="card" id="sensorCard">
+    <h2>Sensors</h2>
+    <div class="modes" role="group" aria-label="How your sensors connect">
+      <button type="button" data-mode="direct" aria-pressed="false"><b>Direct Bluetooth</b><span>This device talks to the sensors itself: Chrome or Edge on a computer or Android, or the Bluefy app on iPhone.</span></button>
+      <button type="button" data-mode="bridge" aria-pressed="false"><b>Ride Studio Bridge</b><span>Your laptop or Raspberry Pi holds the sensors and heart rate. Ride from any browser: iPhone Safari, Fire TV, Google TV or a laptop.</span></button>
+    </div>
+    <p id="directInfo" class="small muted" style="margin-bottom:0"></p>
+    <div id="brBox" class="hidden" style="margin-top:12px">
+      <form id="brForm" class="fields" autocomplete="off">
+        <label>Bridge address<input id="brUrl" placeholder="192.168.1.50:8080" autocapitalize="none" autocomplete="off" inputmode="url" spellcheck="false"></label>
+        <label>Bridge code<input id="brCode" placeholder="6 digits from the bridge window" inputmode="numeric" autocomplete="off" maxlength="12"></label>
+        <button type="submit" class="hidden"></button>
+      </form>
+      <div class="row" style="margin-top:10px"><button class="primary" id="brConnect" type="button">Connect</button><button id="brRidesBtn" type="button">Rides saved on the bridge</button><button id="brForget" type="button" class="danger">Forget bridge</button></div>
+      <div id="brStatus" style="margin-top:10px"></div>
+      <div id="brRides" class="hidden" style="margin-top:10px"></div>
+      <p class="small muted" style="margin-bottom:0">Before you ride: start the bridge, then pedal for a moment. The speed, cadence and heart-rate dots turn green as each sensor connects, which takes about 30 seconds. The bridge records the ride itself, so a phone that locks or drops Wi-Fi doesn’t lose anything. Tap Finish on any screen to save the ride to History.</p>
+    </div>
+  </div>
   <div class="card">
     <h2>Rider & bike</h2>
     <div class="fields">
@@ -725,7 +753,7 @@ const VCATS = () => [
   { id: 'film', name: '🎬 Film & animation', cat: '1', on: false },
   { id: 'howto', name: '🛠 How-to & style', cat: '26', on: false }
 ].map(c => ({ on: true, ...c }));
-const VFIELDS = [['power', 'Power'], ['target', 'Target'], ['cadence', 'Cadence'], ['speed', 'Speed'], ['avgspd', 'Avg speed'], ['distance', 'Distance'], ['time', 'Time'], ['interval', 'Interval & time left'], ['avgp', 'Avg power'], ['kj', 'Work (kJ)'], ['progress', 'Workout progress bar']];
+const VFIELDS = [['power', 'Power'], ['target', 'Target'], ['cadence', 'Cadence'], ['speed', 'Speed'], ['avgspd', 'Avg speed'], ['distance', 'Distance'], ['time', 'Time'], ['interval', 'Interval & time left'], ['avgp', 'Avg power'], ['kj', 'Work (kJ)'], ['hr', 'Heart rate (bridge)'], ['progress', 'Workout progress bar']];
 const VREGIONS = [['CA', 'Canada'], ['US', 'United States'], ['GB', 'United Kingdom'], ['AU', 'Australia'], ['NZ', 'New Zealand'], ['IE', 'Ireland'], ['DE', 'Germany'], ['FR', 'France'], ['NL', 'Netherlands'], ['BE', 'Belgium'], ['ES', 'Spain'], ['IT', 'Italy'], ['CH', 'Switzerland'], ['AT', 'Austria'], ['DK', 'Denmark'], ['SE', 'Sweden'], ['NO', 'Norway'], ['MX', 'Mexico'], ['BR', 'Brazil'], ['IN', 'India'], ['JP', 'Japan'], ['ZA', 'South Africa']];
 const DEF = { displayName: '', ftp: 200, weightKg: 75, wheelMm: 2105, units: 'metric', beeps: true, autoPause: true, onboarded: false, updatedAt: '1970-01-01T00:00:00Z',
   vOpen: 'full', vLayout: 'above', vSize: 'm', vAutoPause: false, vSafe: 'moderate', vDur: 'any', vRegion: 'CA', ytKey: '',
@@ -791,7 +819,7 @@ function saveRides() { put('rides', rides); }
 /* ============================ Bluetooth sensors ============================ */
 const CSC_SVC = 0x1816, CSC_MEAS = 0x2a5b;
 const sensors = [];
-const live = { speedRaw: 0, cadRaw: 0, lastW: 0, lastC: 0, speed: 0, cad: 0, power: 0, p3: 0, pbuf: [] };
+const live = { speedRaw: 0, cadRaw: 0, lastW: 0, lastC: 0, speed: 0, cad: 0, power: 0, p3: 0, pbuf: [], hr: null };
 function onCSC(st, dv) {
   if (!dv || dv.byteLength < 1) return;
   const now = performance.now(), flags = dv.getUint8(0); let o = 1;
@@ -859,18 +887,317 @@ function startDemo() {
   }, 1000);
   sensors.push(st); renderSensors(); toast('Demo sensor running with simulated data.');
 }
+let lastSensorHtml = '', lastHint = '';
 function renderSensors() {
-  $('sensorBar').innerHTML = sensors.length ? sensors.map((s, i) => `<span class="chip"><span class="dot ${s.connected ? 'on' : ''}"></span>${esc(s.name)}<button data-dis="${i}" aria-label="Disconnect">×</button></span>`).join(' ') : '<span class="muted small">No sensor connected</span>';
-  $$('#sensorBar [data-dis]').forEach(b => b.onclick = () => dropSensor(+b.dataset.dis));
-  $('connect').textContent = sensors.length ? '+ Sensor' : 'Connect sensor';
+  let html, hint = '', ready = false;
+  if (BR.mode === 'bridge') {
+    const s = BR.snap, ok = BR.status === 'ok', se = (ok && s && s.sensors) || {};
+    const cls = st => st === 'connected' ? 'on' : st === 'off' ? 'off' : (st === 'waiting' || st === 'searching' || st === 'connecting') ? 'wait' : '';
+    const chip = (label, st) => `<span class="chip st"><span class="dot ${cls(st)}"></span>${label}</span>`;
+    html = chip('Bridge' + (ok && BR.name ? ' · ' + esc(BR.name) : ''), !BR.url ? '' : ok ? 'connected' : BR.status === 'connecting' ? 'connecting' : '')
+      + ' ' + chip('Speed', se.speed) + ' ' + chip('Cadence', se.cadence) + ' ' + chip('Heart rate', se.hr);
+    const hrWait = se.hr && se.hr !== 'connected' && se.hr !== 'off';
+    if (!BR.url) hint = 'Add your bridge in Settings › Sensors.';
+    else if (BR.status === 'blocked') hint = `This secure (https) page can’t reach a bridge on your Wi-Fi. <a href="${esc(brAppLink())}">Open Ride Studio from the bridge</a>.`;
+    else if (BR.status === 'badcode') hint = 'The bridge code is wrong. Fix it in Settings › Sensors.';
+    else if (BR.status === 'offline') hint = `Can’t reach the bridge at ${esc(BR.url.replace(/^https?:\/\//, ''))}. Is it running, and is this device on the same Wi-Fi?`;
+    else if (BR.status === 'connecting') hint = 'Connecting to the bridge…';
+    else if (ok && (se.speed !== 'connected' || se.cadence !== 'connected' || hrWait)) hint = 'Pedal and spin the wheel to wake the sensors' + (hrWait ? ', and turn on Broadcast Heart Rate on your watch' : '') + '. Connecting can take about 30 seconds.';
+    else if (ok && !rec.active) { hint = '✅ All sensors connected. Ready to ride.'; ready = true; }
+    $('connect').textContent = 'Bridge settings'; $('demo').classList.add('hidden');
+  } else {
+    html = sensors.length ? sensors.map((s, i) => `<span class="chip"><span class="dot ${s.connected ? 'on' : ''}"></span>${esc(s.name)}<button data-dis="${i}" aria-label="Disconnect">×</button></span>`).join(' ') : '<span class="muted small">No sensor connected</span>';
+    $('connect').textContent = sensors.length ? '+ Sensor' : 'Connect sensor'; $('demo').classList.remove('hidden');
+  }
+  if (html !== lastSensorHtml) { lastSensorHtml = html; $('sensorBar').innerHTML = html; $$('#sensorBar [data-dis]').forEach(b => b.onclick = () => dropSensor(+b.dataset.dis)); }
+  if (hint !== lastHint) { lastHint = hint; $('sensorHint').innerHTML = hint; $('sensorHint').classList.toggle('hidden', !hint); }
+  $('sensorHint').classList.toggle('ready', ready);
 }
+
+/* ============================ Ride Studio Bridge ============================ */
+// fluid2_bridge.py (on a laptop or Raspberry Pi) keeps the Bluetooth speed/cadence sensors and the ANT+ heart rate
+// connected, and records every ride itself. In bridge mode this page shows the bridge's live data, starts / pauses /
+// finishes rides on it, and saves the finished ride to History (and your account) like any other ride.
+// Several screens can follow the same ride, e.g. a phone and a Fire TV.
+const BRIDGE_PAGE = !!document.querySelector('meta[name="f2-bridge"]');
+const CLIENT_ID = (() => { let c = gget('clientId', ''); if (!c) { c = uuid(); gput('clientId', c); } return c; })();
+const BR = { mode: 'direct', url: '', code: '', name: '', status: 'off', msg: '', snap: null, snapAt: 0, timer: null, gen: 0, fails: 0, changedAt: 0, v: '' };
+const brOn = () => BR.mode === 'bridge' && !!BR.url;
+function brSave() { gput('sensorMode', BR.mode); gput('bridge', BR.url ? { url: BR.url, code: BR.code, name: BR.name } : null); }
+function brLoad() {
+  const saved = gget('bridge', null); let mode = gget('sensorMode', null);
+  if (saved) { BR.url = saved.url || ''; BR.code = saved.code || ''; BR.name = saved.name || ''; }
+  if (BRIDGE_PAGE) {
+    BR.url = location.origin;                       // this page itself comes from the bridge
+    const q = new URLSearchParams(location.search), pair = q.get('pair');
+    if (pair) { BR.code = pair.trim(); q.delete('pair'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
+    if (!mode) mode = 'bridge';
+  }
+  BR.mode = mode === 'bridge' ? 'bridge' : 'direct';
+  brSave();
+}
+function brNormUrl(v) {
+  v = String(v || '').trim(); if (!v) return '';
+  const typedPort = /^(https?:\/\/)?(\[[^\]]+\]|[^/:]+):\d+/i.test(v);
+  if (!/^https?:\/\//i.test(v)) v = 'http://' + v;
+  try { const u = new URL(v); if (!typedPort && u.protocol === 'http:') u.port = '8080'; return u.origin; } catch (e) { return ''; }
+}
+const brLocalHost = u => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(u).hostname); } catch (e) { return false; } };
+const brBlocked = () => location.protocol === 'https:' && /^http:/i.test(BR.url) && !brLocalHost(BR.url);
+const brAppLink = () => BR.url + '/' + (BR.code ? '?pair=' + encodeURIComponent(BR.code) : '');
+function brDeviceName() { const u = navigator.userAgent; return isIOS ? 'iPhone/iPad' : /AFT|Silk/.test(u) ? 'Fire TV' : /CrKey|GoogleTV|Android TV|BRAVIA/i.test(u) ? 'TV' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows PC' : /Mac/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'browser'; }
+async function brReq(path, { method = 'GET', body, timeout = 4000 } = {}) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), timeout);
+  try {
+    const r = await fetch(BR.url + path, { method, signal: ac.signal, cache: 'no-store', headers: { 'X-Bridge-Code': BR.code, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let j = null; try { j = await r.json(); } catch (e) { }
+    if (r.status === 401) { const e = new Error('Wrong or missing bridge code'); e.code = 'bad_code'; throw e; }
+    if (r.status === 404 && path === '/api/hello') { const e = new Error('This bridge is an older version. Run the new fluid2_bridge.py (version 5).'); e.code = 'old'; throw e; }
+    if (!r.ok && r.status !== 409) throw new Error((j && (j.message || j.error)) || 'HTTP ' + r.status);
+    return j || {};
+  } catch (e) { if (e.name === 'AbortError') { const x = new Error('the bridge didn’t answer'); x.code = 'timeout'; throw x; } throw e; }
+  finally { clearTimeout(t); }
+}
+function brStart() {
+  clearTimeout(BR.timer); BR.gen++;
+  if (!brOn()) { BR.status = 'off'; return; }
+  if (brBlocked()) { BR.status = 'blocked'; return; }
+  if (BR.status === 'off' || BR.status === 'blocked') BR.status = 'connecting';
+  brPoll();
+}
+function brStop() { clearTimeout(BR.timer); BR.gen++; BR.snap = null; BR.status = 'off'; }
+async function brPoll() {
+  const gen = BR.gen, sentAt = performance.now(); let wait = 500;
+  try {
+    const q = rec.active && rec.bridge ? `?since=${rec.samples.length}&ride=${encodeURIComponent(rec.rideId)}` : '';
+    const s = await brReq('/api/live' + q, { timeout: 3500 });
+    if (gen !== BR.gen) return;
+    const first = BR.status !== 'ok';
+    BR.snap = s; BR.snapAt = performance.now(); BR.fails = 0; BR.status = 'ok'; BR.msg = ''; BR.v = s.v || '';
+    if (s.name && s.name !== BR.name) { BR.name = s.name; brSave(); }
+    if (sentAt >= BR.changedAt) brHandleRide(s);
+    if (first) renderBridgeCard();
+  } catch (e) {
+    if (gen !== BR.gen) return;
+    BR.fails++;
+    if (e.code === 'bad_code') { BR.status = 'badcode'; wait = 4000; }
+    else if (BR.status !== 'ok' || BR.fails >= 3) { BR.status = 'offline'; wait = Math.min(1000 * BR.fails, 4000); }
+    BR.msg = e.code === 'bad_code' ? '' : e.message;
+  }
+  renderSensors(); brLiveViews();
+  if (gen === BR.gen) BR.timer = setTimeout(brPoll, document.visibilityState === 'visible' ? wait : Math.max(wait, 1000));
+}
+function brLiveViews() {
+  if ($('settings').classList.contains('active')) renderBridgeStatus();
+  const o = $('obSensorState'); if (o && BR.mode === 'bridge') o.innerHTML = brSummary();
+}
+function brSummary() {
+  if (!BR.url) return 'No bridge added yet.';
+  if (BR.status !== 'ok') return { blocked: '⚠️ This https page can’t reach the bridge.', badcode: '❌ Wrong bridge code.', offline: '❌ Can’t reach the bridge.', connecting: '⏳ Connecting to the bridge…' }[BR.status] || '⏳ Connecting…';
+  const se = (BR.snap && BR.snap.sensors) || {}, ic = st => st === 'connected' ? '✅' : st === 'off' ? '⚪' : st === 'error' ? '❌' : '⏳';
+  return `✅ Bridge · ${ic(se.speed)} Speed · ${ic(se.cadence)} Cadence · ${ic(se.hr)} Heart rate`;
+}
+// ---- rides recorded on the bridge
+function brWorkout(x) {
+  if (!x || !Array.isArray(x.segments) || !x.segments.length) return null;
+  const segs = x.segments.filter(s => s && isFinite(s.dur) && s.dur > 0 && isFinite(s.p0)).map(s => ({ dur: +s.dur, p0: +s.p0, p1: isFinite(s.p1) ? +s.p1 : +s.p0, label: String(s.label || '').slice(0, 60), cad: +s.cad || 0 }));
+  return segs.length ? { id: String(x.id || ''), name: String(x.name || 'Workout').slice(0, 80), desc: '', ramp: !!x.ramp, segments: segs } : null;
+}
+function brHandleRide(s) {
+  const r = s.ride;
+  if (rec.active && rec.bridge) {
+    if (rec.finishing) return;
+    if (r && r.id === rec.rideId) { brApply(r, false); return; }
+    // the ride ended somewhere else: another screen, the bridge dashboard, or the bridge was restarted
+    const id = rec.rideId, fin = (s.finished || []).find(x => x.id === id);
+    brEndMirror();
+    if (fin && !fin.saved) toast('The ride was ended on another screen (too short to save).', 6000);
+    else brImport(id, false, 'Ride finished on the bridge and saved to History.');
+    if (r) brAdopt(r);
+    return;
+  }
+  if (r && !rec.active) brAdopt(r);
+}
+function brAdopt(r) {
+  const m = r.meta || {}, mine = m.client === CLIENT_ID, w = brWorkout(m.workout) || woById(m.workout_id) || null;
+  const slot = mine && m.slot && isFinite(m.slot.w) && isFinite(m.slot.d) ? { w: +m.slot.w, d: +m.slot.d } : null;
+  Object.assign(rec, { active: true, bridge: true, finishing: false, rideId: r.id, paused: false, autoPaused: false, still: 0, startMs: r.start_ms, lastNow: performance.now(), elapsed: 0, elBase: 0, elAt: performance.now(), dist: 0, samples: [], sumP: 0, sumS: 0, sumH: 0, nH: 0, lost: 0, np: 0, workout: w ? JSON.parse(JSON.stringify(w)) : null, slot, ftp: +m.ftp || S.ftp, lastSeg: -1, lastBeep: -1, woDone: false });
+  BR.changedAt = performance.now(); pendingSlot = null;
+  if (w && woById(w.id)) $('rideWorkout').value = w.id;
+  $('start').disabled = true; $('pause').disabled = false; $('finish').disabled = false; $('rideWorkout').disabled = true;
+  keepAwake(true);
+  brApply(r, true);
+  renderToday(); drawRide(); renderSensors();
+  if (!mine) toast('Following the ride on the bridge' + (m.device ? ' (started on ' + m.device + ')' : '') + '.', 5000);
+}
+function brApply(r, quiet) {
+  let added = 0;
+  if (r.from === rec.samples.length && Array.isArray(r.samples)) {
+    for (const row of r.samples) { rec.samples.push(row); rec.sumP += +row[1] || 0; rec.sumS += (+row[2] || 0) / 100; if (row[5] > 0) { rec.sumH += +row[5]; rec.nH++; } added++; }
+  }
+  rec.paused = r.state === 'paused'; rec.autoPaused = r.state === 'autopaused'; rec.dist = +r.dist || 0;
+  const el = +r.elapsed || 0;
+  rec.elapsed = rec.paused || rec.autoPaused ? el : Math.max(el, Math.min(rec.elapsed, el + 1)); rec.elBase = el; rec.elAt = performance.now();
+  $('pause').textContent = rec.paused ? 'Resume' : 'Pause';
+  if (quiet) { const a = rec.workout && woAt(rec.workout, rec.elapsed); rec.lastSeg = a ? a.i : -1; rec.woDone = !!(rec.workout && !a); }
+  else if (added) cues();
+  if (added && document.visibilityState === 'visible') drawRide();
+}
+function brEndMirror() {
+  rec.active = false; rec.bridge = false; rec.finishing = false; keepAwake(false); BR.changedAt = performance.now();
+  $('start').disabled = false; $('pause').disabled = true; $('pause').textContent = 'Pause'; $('finish').disabled = true; $('rideWorkout').disabled = false;
+  updateUI(); drawRide(); renderToday(); renderSensors();
+}
+async function brStartRide() {
+  if (BR.status !== 'ok') { toast(BR.status === 'blocked' ? 'This page can’t reach the bridge. See Settings › Sensors.' : BR.status === 'badcode' ? 'The bridge code is wrong. Fix it in Settings › Sensors.' : 'The bridge isn’t connected yet. Check Settings › Sensors.', 6000); return; }
+  audioUnlock(); keepAwake(true);
+  const w = woById($('rideWorkout').value) || null;
+  $('start').disabled = true;
+  try {
+    const s = await brReq('/api/start', { method: 'POST', body: { meta: { name: w ? w.name : 'Free ride', workout: w, workout_id: w ? w.id : null, ftp: S.ftp, wheel_mm: S.wheelMm, auto_pause: !!S.autoPause, slot: w ? pendingSlot : null, client: CLIENT_ID, device: brDeviceName(), rider: S.displayName || '' } }, timeout: 8000 });
+    if (!s.ride) throw new Error('the bridge did not start a ride');
+    BR.snap = s; BR.snapAt = performance.now();
+    brAdopt(s.ride);
+    const se = s.sensors || {};
+    if (se.speed !== 'connected') toast('Recording starts on the bridge as soon as the wheel turns.', 5000);
+  } catch (e) { $('start').disabled = false; toast(e.code === 'bad_code' ? 'The bridge code is wrong. Fix it in Settings › Sensors.' : 'Couldn’t start the ride on the bridge: ' + e.message, 7000); }
+}
+function brTogglePause() {
+  const p = !rec.paused; rec.paused = p; rec.elBase = rec.elapsed; rec.elAt = performance.now(); BR.changedAt = performance.now();
+  $('pause').textContent = p ? 'Resume' : 'Pause';
+  if (!p) { audioUnlock(); keepAwake(true); }
+  brReq('/api/pause', { method: 'POST', body: { paused: p } }).catch(e => toast('Bridge: ' + e.message, 6000));
+}
+async function brFinishRide() {
+  rec.finishing = true; const id = rec.rideId; BR.changedAt = performance.now();
+  let res;
+  try { res = await brReq('/api/finish', { method: 'POST', body: { id }, timeout: 15000 }); }
+  catch (e) { rec.finishing = false; toast('Couldn’t reach the bridge to finish (' + e.message + '). It is still recording. Try again.', 8000); return; }
+  brEndMirror();
+  if (res.ride) brStoreRide(res.ride, true);
+  else toast(res.error || 'Nothing was recorded.', 6000);
+}
+function brStoreRide(d, mine, msg) {
+  if (!d || !d.id || !Array.isArray(d.samples)) return false;
+  if (rides.some(r => r.id === d.id)) { if (mine) showRide(d.id, true); return true; }
+  const m = d.meta || {}, w = brWorkout(m.workout) || (m.workout_id && woById(m.workout_id)) || null;
+  let slot = m.client === CLIENT_ID && m.slot && isFinite(m.slot.w) && isFinite(m.slot.d) ? { w: +m.slot.w, d: +m.slot.d } : null;
+  if (slot && !(plan.weeks[slot.w] && plan.weeks[slot.w][slot.d])) slot = null;
+  const sm = d.samples.map(q => q.slice(0, 6).map(v => Math.round(+v || 0)));
+  const r = storeRide(d.start_ms || Date.parse(d.start) || Date.now(), sm, w, slot, +m.ftp || S.ftp, d.id, m.name);
+  renderHistory(); renderPlan(); renderToday(); drawRide();
+  if (mine) showRide(r.id, true); else toast(msg || 'Ride saved to History: ' + r.name, 6000);
+  if ($('brRides') && !$('brRides').classList.contains('hidden')) brListRides();
+  return true;
+}
+async function brImport(id, mine, msg) {
+  try { const d = await brReq('/api/rides/' + encodeURIComponent(id), { timeout: 15000 }); if (brStoreRide(d, mine, msg)) return true; } catch (e) { }
+  toast('Couldn’t load the ride from the bridge, but it is saved there. Import it later from Settings › Sensors.', 8000); return false;
+}
+async function brListRides() {
+  const box = $('brRides'); box.classList.remove('hidden'); box.innerHTML = '<p class="small muted">Loading…</p>';
+  try {
+    const j = await brReq('/api/rides', { timeout: 8000 }), list = j.rides || [];
+    box.innerHTML = list.length ? list.map(x => { const have = rides.some(r => r.id === x.id);
+      return `<div class="item row"><div class="grow"><b>${esc(x.name || 'Ride')}</b><div class="small muted">${x.start ? new Date(x.start).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''} · ${fmtT(x.duration_s || 0)} · ${dst(x.distance_m || 0).toFixed(1)} ${dstU()} · ${Math.round(x.avg_power || 0)} W${x.avg_hr ? ' · ♥ ' + x.avg_hr : ''}</div></div>${have ? '<span class="small good">In History</span>' : `<button class="sm" data-imp="${esc(x.id)}">Import</button>`}</div>`; }).join('') : '<p class="small muted">No rides saved on the bridge yet.</p>';
+    $$('#brRides [data-imp]').forEach(b => b.onclick = async () => { b.disabled = true; if (!await brImport(b.dataset.imp, false, 'Ride imported to History.')) b.disabled = false; brListRides(); });
+  } catch (e) { box.innerHTML = `<p class="small warn">${esc(e.message)}</p>`; }
+}
+// ---- settings card
+function setSensorMode(m) {
+  if (rec.active) { toast('Finish the ride before switching how sensors connect.'); renderBridgeCard(); return; }
+  BR.mode = m === 'bridge' ? 'bridge' : 'direct'; brSave();
+  if (BR.mode === 'bridge') { while (sensors.length) dropSensor(0); brStart(); } else brStop();
+  renderSensors(); renderBridgeCard(); updateUI(); fillEnvInfo();
+}
+async function brConnectWith(rawUrl, code) {
+  const url = BRIDGE_PAGE && !rawUrl ? location.origin : brNormUrl(rawUrl);
+  if (!url) { toast('Enter the bridge address shown in the bridge window, for example 192.168.1.50:8080'); return false; }
+  BR.url = url; BR.code = String(code || '').trim(); BR.mode = 'bridge'; brSave();
+  if (brBlocked()) { brStart(); renderBridgeCard(); renderSensors(); return false; }
+  BR.status = 'connecting'; BR.msg = ''; renderBridgeCard(); renderSensors();
+  let ok = false;
+  try {
+    const h = await brReq('/api/hello', { timeout: 6000 });
+    if (h.app !== 'fluid2-bridge') throw new Error('That address answered, but it isn’t a Ride Studio bridge.');
+    if (!(+h.v >= 5)) throw new Error('This bridge is an older version. Run the new fluid2_bridge.py (version 5).');
+    await brReq('/api/pair', { method: 'POST', body: {}, timeout: 6000 });
+    BR.name = h.name || ''; brSave(); ok = true;
+    if (!rec.active) brReq('/api/config', { method: 'POST', body: { wheel_mm: S.wheelMm } }).catch(() => { });
+    toast('Bridge connected' + (BR.name ? ': ' + BR.name : '') + '. This device will remember it.', 5000);
+  } catch (e) { BR.status = e.code === 'bad_code' ? 'badcode' : 'offline'; BR.msg = e.code === 'bad_code' ? '' : e.message; }
+  brStart(); renderBridgeCard(); renderSensors();
+  return ok;
+}
+function brPushWheel() { if (brOn() && BR.status === 'ok' && !rec.active) brReq('/api/config', { method: 'POST', body: { wheel_mm: S.wheelMm } }).catch(() => { }); }
+function renderBridgeCard() {
+  const bridge = BR.mode === 'bridge';
+  $$('#sensorCard [data-mode]').forEach(b => { const on = b.dataset.mode === BR.mode; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  $('brBox').classList.toggle('hidden', !bridge); $('directInfo').classList.toggle('hidden', bridge);
+  $('directInfo').textContent = navigator.bluetooth ? 'Bluetooth works in this browser. Tap Connect sensor on the Ride screen.' : isIOS ? 'This browser can’t use Bluetooth. Open the app in Bluefy, or use the Ride Studio Bridge.' : 'This browser can’t use Bluetooth. Use Chrome or Edge, or the Ride Studio Bridge.';
+  const u = $('brUrl'), c = $('brCode');
+  if (document.activeElement !== u) u.value = BR.url.replace(/^http:\/\//, '');
+  if (document.activeElement !== c) c.value = BR.code;
+  u.readOnly = BRIDGE_PAGE; u.title = BRIDGE_PAGE ? 'This page is served by the bridge, so it always uses it.' : '';
+  $('brForget').classList.toggle('hidden', !BR.url || BRIDGE_PAGE);
+  $('brRidesBtn').classList.toggle('hidden', BR.status !== 'ok');
+  renderBridgeStatus();
+}
+let lastBrStatus = '';
+function renderBridgeStatus() {
+  if (BR.mode !== 'bridge') return;
+  const rows = [], row = (icon, title, det) => rows.push(`<div class="brrow"><span>${icon}</span><div><b>${title}</b>${det ? `<div class="muted">${det}</div>` : ''}</div></div>`);
+  const s = BR.snap, ok = BR.status === 'ok';
+  if (!BR.url) row('⚪', 'No bridge added', 'Start fluid2_bridge.py and enter the address and code it shows.');
+  else if (BR.status === 'blocked') row('⚠️', 'This page can’t reach the bridge', `You opened Ride Studio from its secure https address, and browsers don’t let secure pages talk to plain-http devices on your Wi-Fi. Open Ride Studio from the bridge instead (your account and rides sync there too): <a href="${esc(brAppLink())}">${esc(brAppLink())}</a>. On the computer running the bridge you can also use the address <b>localhost:8080</b> here.`);
+  else if (BR.status === 'badcode') row('❌', 'Wrong bridge code', 'Enter the 6-digit code shown in the bridge window, then tap Connect.');
+  else if (BR.status === 'offline') row('❌', 'Can’t reach the bridge', esc(BR.msg || '') + (BR.msg ? '. ' : '') + 'Check the bridge window is open, the address matches, and this device is on the same Wi-Fi. It reconnects by itself when the bridge comes back.');
+  else if (BR.status === 'connecting') row('⏳', 'Connecting…', esc(BR.url));
+  else row('✅', 'Bridge connected' + (BR.name ? ': ' + esc(BR.name) : ''), esc(BR.url.replace(/^http:\/\//, '')) + (BR.v ? ' · version ' + esc(BR.v) : ''));
+  if (ok && s) {
+    const se = s.sensors || {}, ic = st => st === 'connected' ? '✅' : st === 'off' ? '⚪' : st === 'error' ? '❌' : '⏳', word = st => ({ connected: 'Connected', waiting: 'Connecting…', searching: 'Searching. Spin the wheel / pedals to wake it.', off: 'Switched off on the bridge', error: 'Problem' }[st] || '');
+    const names = k => (s.ble || []).filter(d => d.connected && d[k]).map(d => d.name).join(', ');
+    row(ic(se.speed), 'Speed sensor', esc(word(se.speed)) + (names('speed') ? ' · ' + esc(names('speed')) : ''));
+    row(ic(se.cadence), 'Cadence sensor', esc(word(se.cadence)) + (names('cadence') ? ' · ' + esc(names('cadence')) : ''));
+    const ant = s.ant || {};
+    row(ic(se.hr), 'Heart rate (ANT+)', se.hr === 'connected' ? (s.hr ? s.hr + ' bpm' : 'Connected') : esc(ant.detail || word(se.hr)));
+    for (const p of s.ble_problems || []) row('⚠️', 'Bluetooth', esc(p));
+    if (s.ble_hint) row('⚠️', 'Bluetooth', esc(s.ble_hint));
+  }
+  const html = rows.join('');
+  if (html !== lastBrStatus) { lastBrStatus = html; $('brStatus').innerHTML = html; }
+  $('brRidesBtn').classList.toggle('hidden', !ok);
+}
+$$('#sensorCard [data-mode]').forEach(b => b.onclick = () => setSensorMode(b.dataset.mode));
+$('brConnect').onclick = () => brConnectWith($('brUrl').value, $('brCode').value);
+$('brForm').onsubmit = e => { e.preventDefault(); $('brConnect').click(); };
+$('brForget').onclick = async () => { if (rec.active) return toast('Finish the ride first.'); if (!await ask('Forget this bridge on this device? You can add it again any time.', { ok: 'Forget', danger: true })) return; brStop(); BR.url = ''; BR.code = ''; BR.name = ''; BR.mode = 'direct'; brSave(); $('brRides').classList.add('hidden'); renderBridgeCard(); renderSensors(); updateUI(); fillEnvInfo(); };
+$('brRidesBtn').onclick = () => { const b = $('brRides'); if (!b.classList.contains('hidden') && b.dataset.open) { b.classList.add('hidden'); b.dataset.open = ''; return; } b.dataset.open = '1'; brListRides(); };
+function openBridgeSettings() { tab('settings'); setTimeout(() => $('sensorCard').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
 
 /* ============================ Audio & wake lock ============================ */
 let actx = null, wake = null;
 function audioUnlock() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(0); } catch (e) { } }
 function beep(f = 880, d = .12) { if (!S.beeps || !actx) return; try { if (actx.state !== 'running') actx.resume(); const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime; o.frequency.value = f; o.connect(g); g.connect(actx.destination); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.start(t); o.stop(t + d + .05); } catch (e) { } }
-async function keepAwake(on) { try { if (on && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } else if (!on && wake) { await wake.release(); wake = null; } } catch (e) { } }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (rec.active) keepAwake(true); queueSync(); } });
+// Screen wake lock. Pages opened from the bridge (plain http) don't get the Wake Lock API, so they fall back to a tiny
+// silent looping video, which also keeps iPhones and TV sticks awake. Turning Auto-Lock off is still the surest way.
+const WAKE_MP4 = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAANKbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAnV0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHtbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAUABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABmG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAVhzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFExhdmM2MS4zLjEwMCBsaWJ4MjY0AAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAe/+EAFmdCwB7ZHsBEAAADAAQAAAMAKDxYuSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAtYAAALWAAAABhzdHRzAAAAAAAAAAEAAAAKAAAIAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAKAAAAAQAAADxzdHN6AAAAAAAAAAAAAAAKAAACgwAAAAoAAAAKAAAACQAAAAkAAAAJAAAACQAAAAkAAAAJAAAACQAAABRzdGNvAAAAAAAAAAEAAAN6AAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS4xLjEwMAAAAAhmcmVlAAAC3m1kYXQAAAJwBgX//2zcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTkxIDQ2MTNhYzMgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDI0IC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MTExIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj01IHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAgcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAC2WIhAR8mKAANiOAAAAABkGaOAj6gAAAAAZBmlQCPqAAAAAFQZpgEfUAAAAFQZqAEfUAAAAFQZqgEfUAAAAFQZrAEfUAAAAFQZrgEfUAAAAFQZsAEPUAAAAFQZsgP9Q=';
+let wakeVid = null;
+function wakeVideo(on) {
+  try {
+    if (on) {
+      if (!wakeVid) { wakeVid = document.createElement('video'); wakeVid.muted = true; wakeVid.loop = true; wakeVid.playsInline = true; wakeVid.setAttribute('playsinline', ''); wakeVid.setAttribute('muted', ''); wakeVid.setAttribute('aria-hidden', 'true'); wakeVid.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none'; wakeVid.src = WAKE_MP4; document.body.appendChild(wakeVid); }
+      const p = wakeVid.play(); if (p && p.catch) p.catch(() => { });
+    } else if (wakeVid) wakeVid.pause();
+  } catch (e) { }
+}
+async function keepAwake(on) {
+  if ('wakeLock' in navigator && window.isSecureContext) {
+    try { if (on && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } else if (!on && wake) { await wake.release(); wake = null; } return; } catch (e) { }
+  }
+  wakeVideo(on);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (rec.active) keepAwake(true); queueSync(); if (brOn() && performance.now() - BR.snapAt > 4000) brStart(); } });
 
 /* ============================ Recording ============================ */
 // Sample row: [seconds since start (wall clock), watts, speed m/s ×100, cadence rpm, distance m]
@@ -878,22 +1205,25 @@ const rec = { active: false, samples: [] };
 let pendingSlot = null;
 function addDistance(m) { if (rec.active && !rec.paused && !rec.autoPaused) rec.dist += m; }
 function currentWorkout() { return rec.active ? rec.workout : woById($('rideWorkout').value); }
-function targetNow() { const w = currentWorkout(); if (!w) return null; const a = woAt(w, rec.active ? rec.elapsed : 0); return a ? { ...a, watts: a.pct / 100 * S.ftp } : null; }
+const FTP = () => (rec.active && rec.ftp) || S.ftp;   // a ride followed from the bridge keeps the FTP it was started with
+function targetNow() { const w = currentWorkout(); if (!w) return null; const a = woAt(w, rec.active ? rec.elapsed : 0); return a ? { ...a, watts: a.pct / 100 * FTP() } : null; }
 function startRide() {
   if (rec.active) return;
+  if (BR.mode === 'bridge') return brStartRide();
   audioUnlock(); keepAwake(true);
   const w = woById($('rideWorkout').value) || null;
-  Object.assign(rec, { active: true, paused: false, autoPaused: false, still: 99, startMs: Date.now(), lastNow: performance.now(), elapsed: 0, dist: 0, samples: [], sumP: 0, sumS: 0, lost: 0, np: 0, workout: w ? JSON.parse(JSON.stringify(w)) : null, slot: w ? pendingSlot : null, lastSeg: -1, lastBeep: -1, woDone: false });
+  Object.assign(rec, { active: true, bridge: false, ftp: 0, paused: false, autoPaused: false, still: 99, startMs: Date.now(), lastNow: performance.now(), elapsed: 0, dist: 0, samples: [], sumP: 0, sumS: 0, lost: 0, np: 0, workout: w ? JSON.parse(JSON.stringify(w)) : null, slot: w ? pendingSlot : null, lastSeg: -1, lastBeep: -1, woDone: false });
   pendingSlot = null;
   $('start').disabled = true; $('pause').disabled = false; $('finish').disabled = false; $('rideWorkout').disabled = true;
   renderToday();
   if (!sensors.some(s => s.connected)) toast('No sensor connected yet — recording starts as soon as the wheel turns.', 5000);
 }
-function togglePause() { if (!rec.active) return; rec.paused = !rec.paused; rec.lastNow = performance.now(); $('pause').textContent = rec.paused ? 'Resume' : 'Pause'; if (!rec.paused) { audioUnlock(); keepAwake(true); } }
+function togglePause() { if (!rec.active) return; if (rec.bridge) return brTogglePause(); rec.paused = !rec.paused; rec.lastNow = performance.now(); $('pause').textContent = rec.paused ? 'Resume' : 'Pause'; if (!rec.paused) { audioUnlock(); keepAwake(true); } }
 async function finishRide() {
   if (!rec.active) return;
   if (!await ask('Finish and save this ride?', { ok: 'Finish & save' })) return;
   if (!rec.active) return;
+  if (rec.bridge) return brFinishRide();
   rec.active = false; keepAwake(false); del('inprogress');
   $('start').disabled = false; $('pause').disabled = true; $('pause').textContent = 'Pause'; $('finish').disabled = true; $('rideWorkout').disabled = false;
   if (!rec.samples.length) { toast('Nothing recorded — no wheel movement was detected.'); updateUI(); drawRide(); renderToday(); return; }
@@ -901,8 +1231,8 @@ async function finishRide() {
   renderHistory(); renderPlan(); renderToday(); drawRide();
   showRide(r.id, true);
 }
-function storeRide(startMs, samples, w, slot, ftp) {
-  const r = { id: uuid(), start: new Date(startMs).toISOString(), name: w ? w.name : 'Free ride', workoutId: w ? w.id : null, ramp: !!(w && w.ramp), ftp, summary: summarize(samples, ftp) };
+function storeRide(startMs, samples, w, slot, ftp, id, name) {
+  const r = { id: id || uuid(), start: new Date(startMs).toISOString(), name: w ? w.name : (name || 'Free ride'), workoutId: w ? w.id : null, ramp: !!(w && w.ramp), ftp, summary: summarize(samples, ftp) };
   put('ride.' + r.id, samples);
   rides.unshift(r); saveRides();
   pending.rides.push(r.id); savePending();
@@ -915,18 +1245,26 @@ function pushSample() {
   rec.samples.push(row); rec.sumP += row.at(1); rec.sumS = (rec.sumS || 0) + row.at(2) / 100;
   if (rec.samples.length % 15 === 0) put('inprogress', { startMs: rec.startMs, samples: rec.samples, woId: rec.workout && rec.workout.id, slot: rec.slot, ftp: S.ftp });
 }
-const colP = r => r.at(1), colS = r => r.at(2) / 100, colC = r => r.at(3), colD = r => r.at(4), colT = r => r.at(0);
+const colP = r => r.at(1), colS = r => r.at(2) / 100, colC = r => r.at(3), colD = r => r.at(4), colT = r => r.at(0), colH = r => (r.length > 5 ? r.at(5) : 0) || 0;
 function peak(sm, win) { if (sm.length < win) return 0; let s = 0, b = 0; for (let i = 0; i < sm.length; i++) { s += colP(sm.at(i)); if (i >= win) s -= colP(sm.at(i - win)); if (i >= win - 1) b = Math.max(b, s); } return b / win; }
 function calcNP(sm) { const n = sm.length; if (!n) return 0; if (n < 30) return sm.reduce((a, r) => a + colP(r), 0) / n; let s = 0, acc = 0, c = 0; for (let i = 0; i < n; i++) { s += colP(sm.at(i)); if (i >= 30) s -= colP(sm.at(i - 30)); if (i >= 29) { acc += (s / 30) ** 4; c++; } } return Math.pow(acc / c, .25); }
 function summarize(sm, ftp) {
-  const n = sm.length; let sp = 0, ss = 0, sc = 0, cn = 0, mx = 0, ms = 0, mc = 0; const z = Array(6).fill(0);
-  for (const r of sm) { const p = colP(r), c = colC(r), s = colS(r); sp += p; ss += s; if (c > 0) { sc += c; cn++; } mx = Math.max(mx, p); ms = Math.max(ms, s); mc = Math.max(mc, c); const pc = p / ftp * 100; z[pc < 55 ? 0 : pc < 75 ? 1 : pc < 90 ? 2 : pc < 105 ? 3 : pc < 120 ? 4 : 5]++; }
+  const n = sm.length; let sp = 0, ss = 0, sc = 0, cn = 0, mx = 0, ms = 0, mc = 0, sh = 0, nh = 0, mh = 0; const z = Array(6).fill(0);
+  for (const r of sm) { const p = colP(r), c = colC(r), s = colS(r), h = colH(r); if (h > 0) { sh += h; nh++; mh = Math.max(mh, h); } sp += p; ss += s; if (c > 0) { sc += c; cn++; } mx = Math.max(mx, p); ms = Math.max(ms, s); mc = Math.max(mc, c); const pc = p / ftp * 100; z[pc < 55 ? 0 : pc < 75 ? 1 : pc < 90 ? 2 : pc < 105 ? 3 : pc < 120 ? 4 : 5]++; }
   const np = calcNP(sm), IF = ftp ? np / ftp : 0;
-  return { dur: n, elapsed: n ? colT(sm.at(-1)) : 0, dist: n ? colD(sm.at(-1)) : 0, avgP: n ? sp / n : 0, np, IF, tss: n * np * IF / (ftp * 3600) * 100, kj: sp / 1000, avgSpd: n ? ss / n : 0, maxSpd: ms, avgCad: cn ? sc / cn : 0, maxCad: mc, maxP: mx, p5s: peak(sm, 5), p1: peak(sm, 60), p5: peak(sm, 300), p20: peak(sm, 1200), zones: z };
+  return { dur: n, elapsed: n ? colT(sm.at(-1)) : 0, dist: n ? colD(sm.at(-1)) : 0, avgP: n ? sp / n : 0, np, IF, tss: n * np * IF / (ftp * 3600) * 100, kj: sp / 1000, avgSpd: n ? ss / n : 0, maxSpd: ms, avgCad: cn ? sc / cn : 0, maxCad: mc, maxP: mx, p5s: peak(sm, 5), p1: peak(sm, 60), p5: peak(sm, 300), p20: peak(sm, 1200), zones: z, avgHr: nh ? sh / nh : 0, maxHr: mh };
 }
 
 /* ============================ Main loop ============================ */
 function computeLive(now) {
+  if (BR.mode === 'bridge') {   // values come from the bridge; they drop to zero if it goes quiet
+    const s = BR.snap, fresh = !!s && BR.status === 'ok' && now - BR.snapAt < 3500, se = (fresh && s.sensors) || {};
+    live.speed = fresh ? +s.speed_ms || 0 : 0; live.cad = fresh ? +s.cadence || 0 : 0; live.hr = fresh && s.hr ? s.hr : null;
+    live.lastW = se.speed === 'connected' ? now : 0; live.lastC = se.cadence === 'connected' ? now : 0;
+    live.power = power(live.speed); live.pbuf.push(live.power); if (live.pbuf.length > 12) live.pbuf.shift();
+    live.p3 = live.pbuf.reduce((a, b) => a + b, 0) / live.pbuf.length;
+    return;
+  }
   const circ = S.wheelMm / 1000;
   let sp = 0; if (live.lastW) { const since = (now - live.lastW) / 1000; sp = since > 3.5 ? 0 : since > 2 ? Math.min(live.speedRaw, circ / (since - 1)) : live.speedRaw; }
   let cd = 0; if (live.lastC) { const since = (now - live.lastC) / 1000; cd = since > 4 ? 0 : since > 2.2 ? Math.min(live.cadRaw, 60 / (since - 1)) : live.cadRaw; }
@@ -937,6 +1275,7 @@ function computeLive(now) {
 // Advances the recording. Called by the UI timer AND by every Bluetooth message, so a ride keeps
 // recording on a computer even when the browser throttles timers in a background tab.
 function recTick(now) {
+  if (rec.active && rec.bridge) { if (!rec.paused && !rec.autoPaused && BR.status === 'ok') rec.elapsed = Math.max(rec.elapsed, rec.elBase + Math.min((now - rec.elAt) / 1000, 1.2)); return; }
   if (rec.active) {
     const raw = (now - rec.lastNow) / 1000, dt = Math.min(raw, 5); rec.lastNow = now;
     if (raw > 6 && !rec.paused) { rec.lost += raw; toast(`Recording was paused for ${fmtT(raw)} while the app was in the background. Change songs from Control Center, the lock screen or your AirPods instead of switching apps.`, 9000); }
@@ -958,14 +1297,16 @@ function updateUI() {
   $('mPow').textContent = live.lastW ? Math.round(live.p3) : '--';
   $('mCad').textContent = live.lastC ? Math.round(live.cad) : '--';
   $('mSpd').textContent = live.lastW ? spd(live.speed).toFixed(1) : '--';
+  const hrOn = BR.mode === 'bridge'; $('metrics').classList.toggle('withhr', hrOn); $('mHrBox').classList.toggle('hidden', !hrOn);
+  if (hrOn) { $('mHr').textContent = live.hr || '--'; $('mHrAvg').textContent = rec.nH ? 'avg ' + Math.round(rec.sumH / rec.nH) : 'avg --'; }
   $$('.uSpd').forEach(e => e.textContent = spdU()); $$('.uDist').forEach(e => e.textContent = dstU());
   const n = rec.samples.length;
   $('mTime').textContent = fmtT(rec.active ? rec.elapsed : n);
   $('mDist').textContent = dst(rec.dist || 0).toFixed(2);
   $('mSpdAvg').textContent = n ? 'avg ' + spd(rec.sumS / n).toFixed(1) : 'avg --';
-  if (n) { $('mAvg').textContent = Math.round(rec.sumP / n); if (n % 5 === 0 || !rec.np) rec.np = calcNP(rec.samples); $('mNp').textContent = 'NP ' + Math.round(rec.np); $('mKj').textContent = Math.round(rec.sumP / 1000); const IF = rec.np / S.ftp; $('mTss').textContent = 'TSS ' + Math.round(n * rec.np * IF / (S.ftp * 3600) * 100); }
+  if (n) { $('mAvg').textContent = Math.round(rec.sumP / n); if (n % 5 === 0 || !rec.np) rec.np = calcNP(rec.samples); $('mNp').textContent = 'NP ' + Math.round(rec.np); $('mKj').textContent = Math.round(rec.sumP / 1000); const IF = rec.np / FTP(); $('mTss').textContent = 'TSS ' + Math.round(n * rec.np * IF / (FTP() * 3600) * 100); }
   else { $('mAvg').textContent = '--'; $('mNp').textContent = 'NP --'; $('mKj').textContent = '0'; $('mTss').textContent = 'TSS 0'; }
-  $('status').textContent = !rec.active ? '' : rec.paused ? '⏸ Paused' : rec.autoPaused ? '⏸ Auto-paused — start pedalling' : '● Recording';
+  $('status').textContent = !rec.active ? '' : (rec.paused ? '⏸ Paused' : rec.autoPaused ? '⏸ Auto-paused — start pedalling' : '● Recording') + (rec.bridge ? (BR.status === 'ok' ? ' on bridge' : ' on bridge · reconnecting…') : '');
   $('status').style.color = rec.active && !rec.paused && !rec.autoPaused ? 'var(--red)' : '';
   const w = currentWorkout(), box = $('mPowBox'); box.classList.remove('ok', 'lo', 'hi');
   if (!w) { $('woPanel').classList.add('hidden'); $('mTgt').textContent = '--'; $('mCadT').innerHTML = '&nbsp;'; return; }
@@ -973,14 +1314,14 @@ function updateUI() {
   const tot = woTotal(w), t = rec.active ? rec.elapsed : 0, a = woAt(w, t);
   $('woBar').style.width = clamp(t / tot * 100, 0, 100) + '%';
   if (!a) { $('woCur').textContent = 'Workout complete — cool down or tap Finish'; $('woLeft').textContent = ''; $('woHold').textContent = ''; $('woNext').textContent = fmtT(tot) + ' done'; $('mTgt').textContent = '--'; $('woSegBar').style.width = '100%'; return; }
-  const tw = a.pct / 100 * S.ftp, s = a.s, ts = speedFor(tw), nx = w.segments.at(a.i + 1);
+  const tw = a.pct / 100 * FTP(), s = a.s, ts = speedFor(tw), nx = w.segments.at(a.i + 1);
   $('mTgt').textContent = Math.round(tw);
   $('mCadT').textContent = s.cad ? 'target ' + s.cad : '\u00a0';
   $('woCur').innerHTML = `<span class="zone" style="background:${zoneCol(a.pct)}"></span>${esc(s.label || 'Interval ' + (a.i + 1))} · ${Math.round(a.pct)}% FTP`;
   $('woLeft').textContent = fmtT(Math.ceil(a.left));
   $('woSegBar').style.width = clamp(a.into / s.dur * 100, 0, 100) + '%';
   $('woHold').textContent = `Hold ≈ ${spd(ts).toFixed(1)} ${spdU()} wheel speed` + (live.lastW && rec.active ? ` (${spd(live.speed) - spd(ts) >= 0 ? '+' : ''}${(spd(live.speed) - spd(ts)).toFixed(1)})` : '');
-  $('woNext').textContent = nx ? `Next: ${nx.label || 'Interval'} · ${Math.round(nx.p0 / 100 * S.ftp)} W · ${fmtT(nx.dur)}` : 'Next: finish';
+  $('woNext').textContent = nx ? `Next: ${nx.label || 'Interval'} · ${Math.round(nx.p0 / 100 * FTP())} W · ${fmtT(nx.dur)}` : 'Next: finish';
   if (rec.active && live.lastW && !rec.autoPaused) { const r = live.p3 / tw; box.classList.add(r < .95 ? 'lo' : r > 1.05 ? 'hi' : 'ok'); }
 }
 
@@ -1153,9 +1494,10 @@ function wUpdate() {
     if (F.has('avgspd')) T.push(ovTile('Avg speed', n ? spd(rec.sumS / n).toFixed(1) : '--', spdU()));
     if (F.has('distance')) T.push(ovTile('Distance', dst(rec.dist || 0).toFixed(2), dstU()));
     if (F.has('time')) T.push(ovTile(rec.active ? (rec.paused || rec.autoPaused ? '⏸ Time' : '● Time') : 'Time', fmtT(rec.active ? rec.elapsed : n)));
-    if (F.has('interval') && w) T.push(t ? ovTile(t.s.label || 'Interval ' + (t.i + 1), fmtT(Math.ceil(t.left)), '', '', (w.segments.at(t.i + 1) ? 'next ' + Math.round(w.segments.at(t.i + 1).p0 / 100 * S.ftp) + ' W' : 'last interval')) : ovTile('Workout', 'Done', '', 'ok'));
+    if (F.has('interval') && w) T.push(t ? ovTile(t.s.label || 'Interval ' + (t.i + 1), fmtT(Math.ceil(t.left)), '', '', (w.segments.at(t.i + 1) ? 'next ' + Math.round(w.segments.at(t.i + 1).p0 / 100 * FTP()) + ' W' : 'last interval')) : ovTile('Workout', 'Done', '', 'ok'));
     if (F.has('avgp')) T.push(ovTile('Avg power', n ? Math.round(rec.sumP / n) : '--', 'W'));
     if (F.has('kj')) T.push(ovTile('Work', Math.round(rec.sumP / 1000), 'kJ'));
+    if (F.has('hr') && BR.mode === 'bridge') T.push(ovTile('Heart rate', live.hr || '--', 'bpm', '', rec.nH ? 'avg ' + Math.round(rec.sumH / rec.nH) : ''));
     $('wOvTiles').innerHTML = T.join('');
     const showBar = F.has('progress') && w; $('wOvBar').parentNode.classList.toggle('hidden', !showBar);
     if (showBar) $('wOvBar').style.width = clamp((rec.active ? rec.elapsed : 0) / woTotal(w) * 100, 0, 100) + '%';
@@ -1292,7 +1634,7 @@ function spSetOpen(open) {
   if (open && spTok() && !$('spList').children.length) spLoad();
 }
 function spRender() {
-  const has = !!SPOTIFY_CLIENT_ID;
+  const has = !!SPOTIFY_CLIENT_ID && location.protocol === 'https:';   // Spotify sign-in needs the secure website address
   $('spBtn').classList.toggle('hidden', !has); $('mediaCard').querySelector('.mbtns').classList.toggle('solo', !has);
   if (!has) { $('spBox').classList.add('hidden'); return; }
   const on = !!spTok();
@@ -1326,18 +1668,22 @@ function axes(x, L, T, pw, ph, t0, t1, ymax, cad) {
   x.font = '11px -apple-system,system-ui,sans-serif'; x.lineWidth = 1;
   const step = ymax > 800 ? 200 : ymax > 400 ? 100 : 50;
   for (let y = 0; y <= ymax; y += step) { const py = T + ph - y / ymax * ph; x.strokeStyle = '#26384b'; x.beginPath(); x.moveTo(L, py); x.lineTo(L + pw, py); x.stroke(); x.fillStyle = '#8ea4ba'; x.textAlign = 'right'; x.fillText(y, L - 5, py + 4); }
-  const fy = T + ph - S.ftp / ymax * ph; x.setLineDash([5, 4]); x.strokeStyle = '#8ea4ba'; x.beginPath(); x.moveTo(L, fy); x.lineTo(L + pw, fy); x.stroke(); x.setLineDash([]); x.textAlign = 'left'; x.fillText('FTP', L + 4, fy - 4);
+  const fy = T + ph - FTP() / ymax * ph; x.setLineDash([5, 4]); x.strokeStyle = '#8ea4ba'; x.beginPath(); x.moveTo(L, fy); x.lineTo(L + pw, fy); x.stroke(); x.setLineDash([]); x.textAlign = 'left'; x.fillText('FTP', L + 4, fy - 4);
   const span = t1 - t0, maxTicks = Math.max(2, Math.floor(pw / 70)), ts = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600].find(s => span / s <= maxTicks) || 3600;
   x.textAlign = 'center'; x.fillStyle = '#8ea4ba'; for (let t = Math.ceil(t0 / ts) * ts; t <= t1; t += ts) x.fillText(fmtT(t), L + (t - t0) / span * pw, T + ph + 15);
   x.textAlign = 'left'; x.fillText('W', 2, T + ph + 15);
   if (cad) { x.textAlign = 'right'; x.fillStyle = '#c79bff'; for (let c = 50; c <= 150; c += 50) x.fillText(c, L + pw + 32, T + ph - c / 150 * ph + 4); x.fillText('rpm', L + pw + 32, T + ph + 15); }
 }
-function profile(x, w, L, T, pw, ph, t0, t1, ymax, alpha) { let acc = 0; const X = t => L + (t - t0) / (t1 - t0) * pw, Y = p => T + ph - clamp(p / 100 * S.ftp / ymax, 0, 1) * ph; x.globalAlpha = alpha; for (const g of w.segments) { const xa = X(acc), xb = X(acc + g.dur); if (xb >= L && xa <= L + pw) { x.fillStyle = zoneCol((g.p0 + g.p1) / 2); x.beginPath(); x.moveTo(xa, T + ph); x.lineTo(xa, Y(g.p0)); x.lineTo(xb, Y(g.p1)); x.lineTo(xb, T + ph); x.closePath(); x.fill(); } acc += g.dur; } x.globalAlpha = 1; }
+function profile(x, w, L, T, pw, ph, t0, t1, ymax, alpha) { let acc = 0; const X = t => L + (t - t0) / (t1 - t0) * pw, Y = p => T + ph - clamp(p / 100 * FTP() / ymax, 0, 1) * ph; x.globalAlpha = alpha; for (const g of w.segments) { const xa = X(acc), xb = X(acc + g.dur); if (xb >= L && xa <= L + pw) { x.fillStyle = zoneCol((g.p0 + g.p1) / 2); x.beginPath(); x.moveTo(xa, T + ph); x.lineTo(xa, Y(g.p0)); x.lineTo(xb, Y(g.p1)); x.lineTo(xb, T + ph); x.closePath(); x.fill(); } acc += g.dur; } x.globalAlpha = 1; }
 function series(x, sm, L, T, pw, ph, t0, t1, ymax) {
   const span = t1 - t0, X = i => L + (i + 1 - t0) / span * pw, i0 = Math.max(0, Math.floor(t0));
   x.strokeStyle = '#c79bff'; x.globalAlpha = .7; x.lineWidth = 1; x.beginPath();
   for (let i = i0; i < sm.length; i++) { const y = T + ph - clamp(colC(sm.at(i)) / 150, 0, 1) * ph; i === i0 ? x.moveTo(X(i), y) : x.lineTo(X(i), y); }
-  x.stroke(); x.globalAlpha = 1; x.strokeStyle = '#f2f5f8'; x.lineWidth = 1.5; x.beginPath();
+  x.stroke();
+  if (sm.some(r => colH(r) > 0)) { x.strokeStyle = '#f0656b'; x.globalAlpha = .85; x.lineWidth = 1.3; x.beginPath(); let on = false;
+    for (let i = i0; i < sm.length; i++) { const h = colH(sm.at(i)); if (!h) { on = false; continue; } const y = T + ph - clamp((h - 40) / 160, 0, 1) * ph; on ? x.lineTo(X(i), y) : x.moveTo(X(i), y); on = true; }
+    x.stroke(); }
+  x.globalAlpha = 1; x.strokeStyle = '#f2f5f8'; x.lineWidth = 1.5; x.beginPath();
   for (let i = i0; i < sm.length; i++) { let a = 0, c = 0; for (let k = Math.max(0, i - 2); k <= i; k++) { a += colP(sm.at(k)); c++; } const y = T + ph - clamp(a / c / ymax, 0, 1) * ph; i === i0 ? x.moveTo(X(i), y) : x.lineTo(X(i), y); }
   x.stroke();
 }
@@ -1345,8 +1691,8 @@ function drawRide() {
   const c = $('chart'); if (!c.offsetParent) return;
   const { x, W, H } = prep(c), L = 38, R = 38, T = 10, B = 22, pw = W - L - R, ph = H - T - B, w = currentWorkout(), sm = rec.samples;
   let mx = 0; for (const r of sm) mx = Math.max(mx, colP(r));
-  let t0, t1, ymax = Math.max(S.ftp * 1.3, mx * 1.08);
-  if (w) { ymax = Math.max(ymax, Math.max(...w.segments.map(g => Math.max(g.p0, g.p1))) / 100 * S.ftp * 1.1); t0 = 0; t1 = Math.max(woTotal(w), sm.length); } else { t1 = Math.max(600, sm.length); t0 = t1 - 600; }
+  let t0, t1, ymax = Math.max(FTP() * 1.3, mx * 1.08);
+  if (w) { ymax = Math.max(ymax, Math.max(...w.segments.map(g => Math.max(g.p0, g.p1))) / 100 * FTP() * 1.1); t0 = 0; t1 = Math.max(woTotal(w), sm.length); } else { t1 = Math.max(600, sm.length); t0 = t1 - 600; }
   axes(x, L, T, pw, ph, t0, t1, ymax, true);
   if (w) profile(x, w, L, T, pw, ph, t0, t1, ymax, .45);
   if (sm.length) series(x, sm, L, T, pw, ph, t0, t1, ymax);
@@ -1492,7 +1838,7 @@ function renderHistory() {
   const a7 = agg(7), a28 = agg(28);
   $('histTotals').innerHTML = `<div class="stats"><div class="stat"><span>7 days</span><b>${a7.n} rides</b></div><div class="stat"><span>7-day time</span><b>${fmtHM(a7.t)}</b></div><div class="stat"><span>7-day TSS</span><b>${Math.round(a7.tss)}</b></div><div class="stat"><span>28-day TSS</span><b>${Math.round(a28.tss)}</b></div></div>`;
   $('histList').innerHTML = rides.length ? rides.map(r => { const s = r.summary; const unsynced = user && pending.rides.includes(r.id);
-    return `<div class="item row"><div class="grow"><b>${esc(r.name)}</b>${unsynced ? ' <span class="small warn">not synced yet</span>' : ''}<div class="small muted">${new Date(r.start).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${fmtT(s.dur)} · ${dst(s.dist).toFixed(1)} ${dstU()} · ${spd(s.avgSpd).toFixed(1)} ${spdU()} avg · ${Math.round(s.avgP)} W · TSS ${Math.round(s.tss)}</div></div><button class="sm" data-open="${esc(r.id)}">Analyze / Export</button></div>`; }).join('') : '<p class="muted">No rides yet. Your first one will show up here with graphs and stats.</p>';
+    return `<div class="item row"><div class="grow"><b>${esc(r.name)}</b>${unsynced ? ' <span class="small warn">not synced yet</span>' : ''}<div class="small muted">${new Date(r.start).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${fmtT(s.dur)} · ${dst(s.dist).toFixed(1)} ${dstU()} · ${spd(s.avgSpd).toFixed(1)} ${spdU()} avg · ${Math.round(s.avgP)} W · TSS ${Math.round(s.tss)}${s.avgHr ? ' · ♥ ' + Math.round(s.avgHr) + ' bpm' : ''}</div></div><button class="sm" data-open="${esc(r.id)}">Analyze / Export</button></div>`; }).join('') : '<p class="muted">No rides yet. Your first one will show up here with graphs and stats.</p>';
   $$('#histList [data-open]').forEach(b => b.onclick = () => showRide(b.dataset.open));
 }
 async function rideSamples(id) {
@@ -1508,7 +1854,7 @@ async function showRide(id, justFinished) {
   $('rdSub').textContent = new Date(r.start).toLocaleString() + ' · FTP ' + r.ftp + ' W';
   $('rdFallback').classList.add('hidden');
   const s = r.summary, rampFtp = r.ramp && s.p1 ? Math.round(s.p1 * .75 / 5) * 5 : 0;
-  $('rdStats').innerHTML = [['Moving time', fmtT(s.dur)], ['Distance', dst(s.dist).toFixed(2) + ' ' + dstU()], ['Avg power', Math.round(s.avgP) + ' W'], ['Normalized', Math.round(s.np) + ' W'], ['Intensity', s.IF.toFixed(2)], ['TSS', Math.round(s.tss)], ['Work', Math.round(s.kj) + ' kJ'], ['Avg cadence', Math.round(s.avgCad) + ' rpm'], ['Avg speed', spd(s.avgSpd).toFixed(1) + ' ' + spdU()], ['Max power', s.maxP + ' W'], ['W/kg (avg)', (s.avgP / S.weightKg).toFixed(2)], ['Max cadence', s.maxCad + ' rpm']].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('')
+  $('rdStats').innerHTML = [['Moving time', fmtT(s.dur)], ['Distance', dst(s.dist).toFixed(2) + ' ' + dstU()], ['Avg power', Math.round(s.avgP) + ' W'], ['Normalized', Math.round(s.np) + ' W'], ['Intensity', s.IF.toFixed(2)], ['TSS', Math.round(s.tss)], ['Work', Math.round(s.kj) + ' kJ'], ['Avg cadence', Math.round(s.avgCad) + ' rpm'], ['Avg speed', spd(s.avgSpd).toFixed(1) + ' ' + spdU()], ['Max power', s.maxP + ' W'], ['W/kg (avg)', (s.avgP / S.weightKg).toFixed(2)], ['Max cadence', s.maxCad + ' rpm'], ...(s.avgHr ? [['Avg heart rate', Math.round(s.avgHr) + ' bpm'], ['Max heart rate', s.maxHr + ' bpm']] : [])].map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('')
     + (rampFtp ? `<div class="stat" style="grid-column:1/-1"><span>Ramp test result</span><b>FTP ≈ ${rampFtp} W <button class="sm primary" id="rdSetFtp">Use as my FTP</button></b></div>` : '');
   $('rdBest').innerHTML = [['5 s', s.p5s], ['1 min', s.p1], ['5 min', s.p5], ['20 min', s.p20]].map(([k, v]) => `<div class="stat"><span>Best ${k}</span><b>${v ? Math.round(v) + ' W' : '–'}</b></div>`).join('');
   openDlg('rideDlg');
@@ -1525,11 +1871,11 @@ $('rdClose').onclick = () => closeDlg('rideDlg');
 $('rdDelete').onclick = async () => { const id = openRideId; if (!await ask('Delete this ride everywhere? This can’t be undone.', { ok: 'Delete', danger: true })) return; rides = rides.filter(r => r.id !== id); saveRides(); del('ride.' + id); pending.rides = pending.rides.filter(x => x !== id); pending.delRides.push(id); savePending(); queueSync(true); closeDlg('rideDlg'); renderHistory(); };
 function toTCX(r, sm) {
   const st = new Date(r.start), xe = s => String(s).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])), s = r.summary;
-  const pts = sm.map(q => `<Trackpoint><Time>${new Date(st.getTime() + colT(q) * 1000).toISOString()}</Time><DistanceMeters>${colD(q)}</DistanceMeters><Cadence>${Math.min(254, colC(q))}</Cadence><Extensions><ns3:TPX><ns3:Speed>${colS(q).toFixed(2)}</ns3:Speed><ns3:Watts>${colP(q)}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`).join('\n');
+  const pts = sm.map(q => `<Trackpoint><Time>${new Date(st.getTime() + colT(q) * 1000).toISOString()}</Time><DistanceMeters>${colD(q)}</DistanceMeters>${colH(q) ? `<HeartRateBpm><Value>${colH(q)}</Value></HeartRateBpm>` : ''}<Cadence>${Math.min(254, colC(q))}</Cadence><Extensions><ns3:TPX><ns3:Speed>${colS(q).toFixed(2)}</ns3:Speed><ns3:Watts>${colP(q)}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <Activities><Activity Sport="Biking"><Id>${st.toISOString()}</Id>
-<Lap StartTime="${st.toISOString()}"><TotalTimeSeconds>${s.dur}</TotalTimeSeconds><DistanceMeters>${s.dist.toFixed(1)}</DistanceMeters><MaximumSpeed>${s.maxSpd.toFixed(2)}</MaximumSpeed><Calories>${Math.round(s.kj)}</Calories><Intensity>Active</Intensity><Cadence>${Math.min(254, Math.round(s.avgCad))}</Cadence><TriggerMethod>Manual</TriggerMethod>
+<Lap StartTime="${st.toISOString()}"><TotalTimeSeconds>${s.dur}</TotalTimeSeconds><DistanceMeters>${s.dist.toFixed(1)}</DistanceMeters><MaximumSpeed>${s.maxSpd.toFixed(2)}</MaximumSpeed><Calories>${Math.round(s.kj)}</Calories>${s.avgHr ? `<AverageHeartRateBpm><Value>${Math.round(s.avgHr)}</Value></AverageHeartRateBpm><MaximumHeartRateBpm><Value>${s.maxHr}</Value></MaximumHeartRateBpm>` : ''}<Intensity>Active</Intensity><Cadence>${Math.min(254, Math.round(s.avgCad))}</Cadence><TriggerMethod>Manual</TriggerMethod>
 <Track>
 ${pts}
 </Track>
@@ -1565,9 +1911,12 @@ function fillSettings() {
   const fs = new Set(S.vFields || []);
   $('vFields').innerHTML = VFIELDS.map(([k, n]) => `<label class="vf"><input type="checkbox" data-vf="${k}" ${fs.has(k) ? 'checked' : ''}>${esc(n)}</label>`).join('');
   $('vCatList').innerHTML = S.vCats.map((c, i) => `<div class="catrow"><label><input type="checkbox" data-vc-on="${i}" ${c.on ? 'checked' : ''}><span style="min-width:0"><b>${esc(c.name)}</b><div class="q">${c.q ? 'Search: ' + esc(c.q) : 'Trending on YouTube'}</div></span></label><button class="sm" data-vc-up="${i}" aria-label="Move up">↑</button><button class="sm" data-vc-dn="${i}" aria-label="Move down">↓</button>${c.custom ? `<button class="sm danger" data-vc-del="${i}" aria-label="Delete">×</button>` : ''}</div>`).join('');
-  $('envInfo').innerHTML = `Bluetooth in this browser: <b>${navigator.bluetooth ? 'available' : 'not available'}</b>. ` + (isIOS ? 'On iPhone use the Bluefy app for sensors. ' : '') + `Cloud accounts: <b>${sb ? 'enabled' : 'not configured'}</b>.`;
+  fillEnvInfo(); renderBridgeCard();
 }
-function bindSet(id, fn) { $(id).addEventListener('change', e => { fn(e.target.value); saveSettings(); fillSettings(); renderAllDerived(); }); }
+function fillEnvInfo() {
+  $('envInfo').innerHTML = `Sensors: <b>${BR.mode === 'bridge' ? 'Ride Studio Bridge' : 'direct Bluetooth'}</b>. Bluetooth in this browser: <b>${navigator.bluetooth ? 'available' : 'not available'}</b>. ` + (isIOS && BR.mode !== 'bridge' ? 'On iPhone use the Bluefy app or the bridge. ' : '') + `Cloud accounts: <b>${sb ? 'enabled' : 'not configured'}</b>.`;
+}
+function bindSet(id, fn) { $(id).addEventListener('change', e => { fn(e.target.value); saveSettings(); fillSettings(); renderAllDerived(); if (id === 'sWheel' || id === 'sTire') brPushWheel(); }); }
 bindSet('sName', v => S.displayName = v.trim().slice(0, 40));
 bindSet('sFtp', v => S.ftp = clamp(parseInt(v) || S.ftp, 50, 700));
 bindSet('sWeight', v => S.weightKg = clamp(parseFloat(v) || S.weightKg, 30, 250));
@@ -1616,7 +1965,8 @@ async function sgStatus() {
   add(SPOTIFY_CLIENT_ID ? 'ok' : 'todo', 'Spotify Client ID (optional)', SPOTIFY_CLIENT_ID ? 'Set. Add riders under User Management (step 9).' : 'Not set. Spotify stays hidden.');
   if (ytKey()) { let st = 'warn', det = ''; try { await ytApi('videos', { part: 'id', chart: 'mostPopular', maxResults: '1', regionCode: S.vRegion }); st = 'ok'; det = 'Key works.'; } catch (e) { det = ytErr(e); } add(st, 'YouTube search (optional)', det); }
   else add('todo', 'YouTube search (optional)', 'No key yet. Search and categories are off (step 10).');
-  add(navigator.bluetooth ? 'ok' : 'warn', 'Bluetooth in this browser', navigator.bluetooth ? 'Available.' : (isIOS ? 'Use the Bluefy app on iPhone.' : 'Use Chrome or Edge.'));
+  add(navigator.bluetooth ? 'ok' : 'warn', 'Bluetooth in this browser', navigator.bluetooth ? 'Available.' : (isIOS ? 'Use the Bluefy app on iPhone, or the Ride Studio Bridge.' : 'Use Chrome or Edge, or the Ride Studio Bridge.'));
+  add(BR.mode !== 'bridge' ? 'todo' : BR.status === 'ok' ? 'ok' : 'warn', 'Ride Studio Bridge (optional)', BR.mode !== 'bridge' ? 'Not in use on this device.' : BR.status === 'ok' ? 'Connected: ' + (BR.name || BR.url) : 'Selected but not connected. See Settings › Sensors.');
   $('sgStatus').innerHTML = rows.join('');
 }
 function openSetupGuide() {
@@ -1834,12 +2184,18 @@ function renderOb() {
      <div class="tip" style="margin-top:12px"><b>For repeatable power:</b> same tire and pressure every ride, turn the roller knob the same number of turns after it touches the tire, and warm up ~10 minutes so the fluid unit is warm.</div>`;
     const t = TIRES.find(x => x.at(1) === ob.wheel); $('obTire').value = t ? String(ob.wheel) : '';
     $('obTire').onchange = e => { if (e.target.value) { ob.wheel = +e.target.value; $('obWheel').value = ob.wheel; } }; }
-  if (step === 'sensor') { b.innerHTML = `<h2>Connect your sensor</h2><p class="muted">Wake the speed/cadence sensor by spinning the wheel and pedals, then tap Connect.</p>
+  if (step === 'sensor' && BR.mode === 'bridge') { b.innerHTML = `<h2>Your sensors</h2><p class="muted">You’re using the <b>Ride Studio Bridge</b>. Start the bridge, then pedal for a moment. Speed, cadence and heart rate connect in about 30 seconds.</p>
+     ${BR.url ? '' : `<div class="stack"><label>Bridge address<input id="obBrUrl" placeholder="192.168.1.50:8080" autocapitalize="none" inputmode="url" spellcheck="false"></label><label>Bridge code<input id="obBrCode" inputmode="numeric" placeholder="6 digits from the bridge window"></label><button class="primary" id="obBrGo">Connect bridge</button></div>`}
+     <p id="obSensorState" class="small" style="margin-top:10px">${brSummary()}</p>
+     <div class="row" style="margin-top:8px"><button id="obDirect">Use direct Bluetooth instead</button></div>`;
+    if ($('obBrGo')) $('obBrGo').onclick = async () => { await brConnectWith($('obBrUrl').value, $('obBrCode').value); renderOb(); };
+    $('obDirect').onclick = () => { setSensorMode('direct'); renderOb(); }; }
+  else if (step === 'sensor') { b.innerHTML = `<h2>Connect your sensor</h2><p class="muted">Wake the speed/cadence sensor by spinning the wheel and pedals, then tap Connect.</p>
      ${isIOS && !navigator.bluetooth ? '<div class="tip">You’re on iPhone in a browser without Bluetooth. Install the free <b>Bluefy – Web BLE Browser</b> app, open this same address in it and sign in — your account and plan follow you.</div>' : ''}
-     <div class="row" style="margin-top:12px"><button class="primary" id="obConn">Connect sensor</button><button id="obDemo">Use demo instead</button></div>
+     <div class="row" style="margin-top:12px"><button class="primary" id="obConn">Connect sensor</button><button id="obDemo">Use demo instead</button><button id="obBridge">I use a Ride Studio Bridge</button></div>
      <p id="obSensorState" class="small muted" style="margin-top:10px">${sensors.some(s => s.connected) ? '✅ ' + esc(sensors.find(s => s.connected).name) + ' connected' : 'Not connected yet — you can also do this later from the Ride screen.'}</p>
      <div class="tip" style="margin-top:12px">Riding with your phone? Turn Auto-Lock off (Settings › Display & Brightness › Auto-Lock › Never) and keep the app on screen — iOS pauses web pages in the background.</div>`;
-    $('obConn').onclick = async () => { if (await connectSensor()) renderOb(); }; $('obDemo').onclick = () => { startDemo(); renderOb(); }; }
+    $('obConn').onclick = async () => { if (await connectSensor()) renderOb(); }; $('obDemo').onclick = () => { startDemo(); renderOb(); }; $('obBridge').onclick = () => { setSensorMode('bridge'); renderOb(); }; }
   if (step === 'plan') { b.innerHTML = `<h2>Pick a starting plan</h2><p class="muted">You can change any day later in the Plan tab.</p>
      ${[['start4', 'Get Started — 4 weeks', '3 rides a week: mostly endurance with some tempo and sweet spot. Finishes with a Ramp Test.'], ['build6', 'Build Fitness — 6 weeks', '4 rides a week with threshold and VO2max work. For riders already riding regularly.'], ['none', 'No plan for now', 'Just free ride and pick workouts yourself.']].map(([k, n, d]) => `<button class="choice ${ob.plan === k ? 'sel' : ''}" data-plan="${k}"><b>${n}</b><span>${d}</span></button>`).join('')}
      <label class="row" style="flex-direction:row;margin-top:12px;font-size:14px;color:var(--text)"><input type="checkbox" id="obRamp" ${ob.ramp ? 'checked' : ''} style="width:auto"> Do a Ramp Test first to measure my FTP</label>`;
@@ -1881,10 +2237,10 @@ function finishOnboarding() {
 function tab(t) { $$('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t)); $$('main > section').forEach(s => s.classList.toggle('active', s.id === t)); window.scrollTo(0, 0);
   if (t === 'ride') { drawRide(); renderToday(); } if (t === 'workouts') { renderWoList(); renderEditor(); } if (t === 'plan') renderPlan(); if (t === 'history') renderHistory(); if (t === 'settings') { fillSettings(); renderAccountCard(); } }
 $$('nav button').forEach(b => b.onclick = () => tab(b.dataset.tab));
-$('connect').onclick = connectSensor; $('demo').onclick = startDemo;
+$('connect').onclick = () => BR.mode === 'bridge' ? openBridgeSettings() : connectSensor(); $('demo').onclick = startDemo;
 $('start').onclick = startRide; $('pause').onclick = togglePause; $('finish').onclick = finishRide;
 document.addEventListener('keydown', e => { if (e.code === 'Space' && rec.active && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); togglePause(); } });
-window.addEventListener('beforeunload', e => { if (rec.active) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (rec.active && !rec.bridge) { e.preventDefault(); e.returnValue = ''; } });   // bridge rides keep recording on the bridge
 function renderAllDerived() { renderRideSelect(); renderWoList(); if (ed) renderEditor(); renderPlan(); renderHistory(); renderToday(); drawRide(); updateUI(); }
 function renderAll() { fillSettings(); renderAllDerived(); setSyncUI(); }
 async function recoverRide() {
@@ -1895,7 +2251,8 @@ async function recoverRide() {
 
 (async function init() {
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
-  loadState(); renderSensors(); renderAll();
+  loadState(); brLoad(); renderSensors(); renderAll();
+  if (brOn()) brStart();
   setInterval(loop, 250);
   let session = null;
   if (sb) {
