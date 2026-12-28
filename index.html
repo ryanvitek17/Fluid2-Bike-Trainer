@@ -345,6 +345,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px}table.t td,table.t th
       </form>
       <div class="row" style="margin-top:10px"><button class="primary" id="brConnect" type="button">Connect</button><button id="brRidesBtn" type="button">Rides saved on the bridge</button><button id="brForget" type="button" class="danger">Forget bridge</button></div>
       <div id="brStatus" style="margin-top:10px"></div>
+      <div id="brAcct" class="small muted" style="margin-top:10px"></div>
       <div id="brRides" class="hidden" style="margin-top:10px"></div>
       <p class="small muted" style="margin-bottom:0">Before you ride: start the bridge, then pedal for a moment. The speed, cadence and heart-rate dots turn green as each sensor connects, which takes about 30 seconds. The bridge records the ride itself, so a phone that locks or drops Wi-Fi doesn’t lose anything. Tap Finish on any screen to save the ride to History.</p>
     </div>
@@ -759,7 +760,7 @@ const VCATS = () => [
 ].map(c => ({ on: true, ...c }));
 const VFIELDS = [['power', 'Power'], ['target', 'Target'], ['cadence', 'Cadence'], ['speed', 'Speed'], ['avgspd', 'Avg speed'], ['distance', 'Distance'], ['time', 'Time'], ['interval', 'Interval & time left'], ['avgp', 'Avg power'], ['kj', 'Work (kJ)'], ['hr', 'Heart rate (bridge)'], ['progress', 'Workout progress bar']];
 const VREGIONS = [['CA', 'Canada'], ['US', 'United States'], ['GB', 'United Kingdom'], ['AU', 'Australia'], ['NZ', 'New Zealand'], ['IE', 'Ireland'], ['DE', 'Germany'], ['FR', 'France'], ['NL', 'Netherlands'], ['BE', 'Belgium'], ['ES', 'Spain'], ['IT', 'Italy'], ['CH', 'Switzerland'], ['AT', 'Austria'], ['DK', 'Denmark'], ['SE', 'Sweden'], ['NO', 'Norway'], ['MX', 'Mexico'], ['BR', 'Brazil'], ['IN', 'India'], ['JP', 'Japan'], ['ZA', 'South Africa']];
-const DEF = { displayName: '', ftp: 200, weightKg: 75, wheelMm: 2105, units: 'metric', beeps: true, autoPause: true, onboarded: false, updatedAt: '1970-01-01T00:00:00Z',
+const DEF = { displayName: '', ftp: 200, weightKg: 75, wheelMm: 2105, units: 'metric', beeps: true, autoPause: true, onboarded: false, updatedAt: '1970-01-01T00:00:00Z', cloudBridge: null,
   vOpen: 'full', vLayout: 'above', vSize: 'm', vAutoPause: false, vSafe: 'moderate', vDur: 'any', vRegion: 'CA', ytKey: '',
   vFields: ['power', 'target', 'cadence', 'speed', 'distance', 'time', 'interval', 'progress'], vCats: VCATS() };
 const TIRES = [['700x23c', 2096], ['700x25c', 2105], ['700x28c', 2136], ['700x32c', 2155], ['700x35c', 2168], ['700x40c', 2200], ['26x1.95', 2050], ['26x2.1', 2068], ['27.5x2.1', 2148], ['27.5x2.25', 2182], ['29x2.1', 2288], ['29x2.25', 2298]];
@@ -1108,16 +1109,69 @@ async function brListRides() {
   } catch (e) { box.innerHTML = `<p class="small warn">${esc(e.message)}</p>`; }
 }
 // ---- settings card
+/* ---- remembering a cloud-relay bridge in your account (signed-in riders only) ---- */
+// The relay code and bridge code are saved in your account settings (profiles.settings.cloudBridge), so any device you sign in on
+// connects to the bridge by itself. Wi-Fi addresses (192.168.x.x) mean nothing on other networks, so they stay on the device.
+const BR_RELAY_RE = /^https:\/\/([a-z0-9]{16,64})\.f2relay\.invalid$/;
+const brRelayId = u => { const m = BR_RELAY_RE.exec(String(u || '')); return m ? m[1] : ''; };
+const brRelayUrl = id => 'https://' + id + '.f2relay.invalid';
+const brPretty = id => 'relay-' + String(id).match(/.{1,4}/g).join('-');
+const brAcctBridge = () => { const c = S.cloudBridge; return c && typeof c === 'object' && /^[a-z0-9]{16,64}$/.test(c.id || '') ? c : null; };
+const brRelayReady = () => !!window.__f2relay;      // relay.js is loaded
+function brAcctPush() {
+  const id = brRelayId(BR.url); if (!user || !sb || !id) return false;
+  const cur = brAcctBridge(), at = +gget('bridgeAt', 0) || Date.now();
+  if (cur && cur.id === id && (cur.code || '') === (BR.code || '') && (cur.name || '') === (BR.name || '')) return false;
+  S.cloudBridge = { id, code: BR.code || '', name: BR.name || '', at };
+  gput('bridgeSynced.' + user.id, id);
+  saveSettings(); return true;
+}
+function brAcctApply(cb, why) {
+  BR.url = brRelayUrl(cb.id); BR.code = String(cb.code || ''); BR.name = String(cb.name || '');
+  const switchMode = !gget('modeChosen', false) || !navigator.bluetooth;     // a device that can't use Bluetooth has no other way to ride
+  if (switchMode) BR.mode = 'bridge';
+  gput('bridgeAt', +cb.at || Date.now()); if (user) gput('bridgeSynced.' + user.id, cb.id); brSave();
+  if (BR.mode === 'bridge') { while (sensors.length) dropSensor(0); BR.status = 'off'; brStart(); }
+  renderSensors(); renderBridgeCard(); updateUI(); fillEnvInfo();
+  toast(why === 'update' ? 'Your bridge details were updated from your account.' : 'Connected to your bridge from your account' + (BR.mode === 'bridge' ? '.' : '. Choose Ride Studio Bridge in Settings › Sensors to use it.'), 6000);
+}
+async function brAcctReconcile() {
+  if (!user || !sb || rec.active || !brRelayReady()) return;
+  const cb = brAcctBridge(), localId = brRelayId(BR.url), localAt = +gget('bridgeAt', 0) || 0;
+  if (cb) {
+    if (!BR.url) return brAcctApply(cb, 'new');                                   // new device: connect automatically
+    if (!localId) return;                                                         // this device uses a Wi-Fi bridge: leave it alone
+    if (localId === cb.id && (BR.code || '') === (cb.code || '')) { if (!BR.name && cb.name) { BR.name = cb.name; brSave(); } return; }
+    if ((+cb.at || 0) > localAt) return brAcctApply(cb, 'update');               // account copy is newer
+    brAcctPush();                                                                 // this device's copy is newer
+  } else if (localId && gget('bridgeAsk.' + user.id, '') === '' && gget('bridgeSynced.' + user.id, '') !== localId) {   // never offered, and not one this account already had
+    gput('bridgeAsk.' + user.id, 'asked');
+    if (await ask('Save this bridge (' + brPretty(localId) + ') in your account, so your other devices connect to it automatically when you sign in?', { ok: 'Save in account', cancel: 'Not now' })) { gput('bridgeAt', +gget('bridgeAt', 0) || Date.now()); brAcctPush(); toast('Saved in your account.'); }
+  }
+  renderBridgeCard();
+}
+function renderBridgeAcct() {
+  const el = $('brAcct'); if (!el) return;
+  const cb = brAcctBridge(), id = brRelayId(BR.url); let h = '';
+  if (!BR.url) h = user && cb ? '☁️ A bridge is saved in your account (' + esc(brPretty(cb.id)) + '). ' + (brRelayReady() ? 'It connects by itself when you sign in.' : 'This page can’t use it until the site update that adds relay.js is live.') : '';
+  else if (!id) h = 'Wi-Fi bridge addresses stay on this device. Only cloud-relay codes can be saved in your account.';
+  else if (!sb) h = '';
+  else if (!user) h = '☁️ Sign in to remember this bridge on all your devices.';
+  else if (cb && cb.id === id && (cb.code || '') === (BR.code || '')) h = '☁️ Saved in your account (' + esc(brPretty(id)) + '). Other devices you sign in on connect to it automatically.';
+  else h = '☁️ Not saved in your account yet. <button class="sm" id="brAcctSave" type="button">Save in my account</button>';
+  if (el.innerHTML !== h) el.innerHTML = h;
+  const b = $('brAcctSave'); if (b) b.onclick = () => { gput('bridgeAt', +gget('bridgeAt', 0) || Date.now()); if (brAcctPush()) toast('Saved in your account.'); renderBridgeCard(); };
+}
 function setSensorMode(m) {
   if (rec.active) { toast('Finish the ride before switching how sensors connect.'); renderBridgeCard(); return; }
-  BR.mode = m === 'bridge' ? 'bridge' : 'direct'; brSave();
+  BR.mode = m === 'bridge' ? 'bridge' : 'direct'; gput('modeChosen', true); brSave();
   if (BR.mode === 'bridge') { while (sensors.length) dropSensor(0); brStart(); } else brStop();
   renderSensors(); renderBridgeCard(); updateUI(); fillEnvInfo();
 }
 async function brConnectWith(rawUrl, code) {
   const url = BRIDGE_PAGE && !rawUrl ? location.origin : brNormUrl(rawUrl);
   if (!url) { toast('Enter the bridge address shown in the bridge window, for example 192.168.1.50:8080'); return false; }
-  BR.url = url; BR.code = String(code || '').trim(); BR.mode = 'bridge'; brSave();
+  BR.url = url; BR.code = String(code || '').trim(); BR.mode = 'bridge'; gput('modeChosen', true); brSave();
   if (brBlocked()) { brStart(); renderBridgeCard(); renderSensors(); return false; }
   BR.status = 'connecting'; BR.msg = ''; renderBridgeCard(); renderSensors();
   let ok = false;
@@ -1126,7 +1180,8 @@ async function brConnectWith(rawUrl, code) {
     if (h.app !== 'fluid2-bridge') throw new Error('That address answered, but it isn’t a Ride Studio bridge.');
     if (!(+h.v >= 5)) throw new Error('This bridge is an older version. Run the new fluid2_bridge.py (version 5).');
     await brReq('/api/pair', { method: 'POST', body: {}, timeout: 6000 });
-    BR.name = h.name || ''; brSave(); ok = true;
+    BR.name = h.name || ''; gput('bridgeAt', Date.now()); brSave(); ok = true;
+    if (brRelayId(BR.url)) { if (brAcctPush()) toast('Saved in your account, so your other devices connect automatically.', 5000); }
     if (!rec.active) brReq('/api/config', { method: 'POST', body: { wheel_mm: S.wheelMm } }).catch(() => { });
     toast('Bridge connected' + (BR.name ? ': ' + BR.name : '') + '. This device will remember it.', 5000);
   } catch (e) { BR.status = e.code === 'bad_code' ? 'badcode' : 'offline'; BR.msg = e.code === 'bad_code' ? '' : e.message; }
@@ -1145,7 +1200,8 @@ function renderBridgeCard() {
   u.readOnly = BRIDGE_PAGE; u.title = BRIDGE_PAGE ? 'This page is served by the bridge, so it always uses it.' : '';
   $('brForget').classList.toggle('hidden', !BR.url || BRIDGE_PAGE);
   $('brRidesBtn').classList.toggle('hidden', BR.status !== 'ok');
-  renderBridgeStatus();
+  renderBridgeStatus(); renderBridgeAcct();
+  if (!bridge && user && brAcctBridge()) $('directInfo').textContent += ' A cloud-relay bridge is saved in your account: choose Ride Studio Bridge to use it.';
 }
 let lastBrStatus = '';
 function renderBridgeStatus() {
@@ -1175,7 +1231,13 @@ function renderBridgeStatus() {
 $$('#sensorCard [data-mode]').forEach(b => b.onclick = () => setSensorMode(b.dataset.mode));
 $('brConnect').onclick = () => brConnectWith($('brUrl').value, $('brCode').value);
 $('brForm').onsubmit = e => { e.preventDefault(); $('brConnect').click(); };
-$('brForget').onclick = async () => { if (rec.active) return toast('Finish the ride first.'); if (!await ask('Forget this bridge on this device? You can add it again any time.', { ok: 'Forget', danger: true })) return; brStop(); BR.url = ''; BR.code = ''; BR.name = ''; BR.mode = 'direct'; brSave(); $('brRides').classList.add('hidden'); renderBridgeCard(); renderSensors(); updateUI(); fillEnvInfo(); };
+$('brForget').onclick = async () => {
+  if (rec.active) return toast('Finish the ride first.');
+  const inAcct = user && brAcctBridge() && brRelayId(BR.url) === brAcctBridge().id;
+  if (!await ask(inAcct ? 'Forget this bridge and remove it from your account? Your other devices keep working until you forget it there too, but new devices won’t connect to it automatically.' : 'Forget this bridge on this device? You can add it again any time.', { ok: inAcct ? 'Forget & remove' : 'Forget', danger: true })) return;
+  if (inAcct) { S.cloudBridge = null; saveSettings(); }
+  brStop(); BR.url = ''; BR.code = ''; BR.name = ''; BR.mode = 'direct'; brSave(); $('brRides').classList.add('hidden'); renderBridgeCard(); renderSensors(); updateUI(); fillEnvInfo();
+};
 $('brRidesBtn').onclick = () => { const b = $('brRides'); if (!b.classList.contains('hidden') && b.dataset.open) { b.classList.add('hidden'); b.dataset.open = ''; return; } b.dataset.open = '1'; brListRides(); };
 function openBridgeSettings() { tab('settings'); setTimeout(() => $('sensorCard').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
 
@@ -2038,6 +2100,7 @@ async function syncAll() {
   try { await pushPending(); await pullAll(); syncErr = null; lastSync = new Date(); }
   catch (e) { syncErr = e.message || String(e); console.warn('sync', e); }
   finally { syncing = false; setSyncUI(); renderAllDerived(); }
+  if (!syncErr) { try { await brAcctReconcile(); } catch (e) { console.warn('bridge account', e); } }
   if (user && profileRow && !profileRow.onboarded && !S.onboarded && !$('onbDlg').open) startOnboarding();
 }
 async function onSignedIn(u) {
