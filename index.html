@@ -7,6 +7,39 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
 <title>Fluid 2 Ride Studio</title>
+<script>
+/* Compatibility for older TV browsers (Fire TV Silk, older Android TV): must stay plain ES5 and load before everything else. */
+(function () {
+  function at(i) { i = Math.trunc ? Math.trunc(i) || 0 : (i | 0); if (i < 0) i += this.length; return i < 0 || i >= this.length ? undefined : this[i]; }
+  [Array.prototype, String.prototype].forEach(function (p) { if (!p.at) Object.defineProperty(p, 'at', { value: at, writable: true, configurable: true }); });
+  if (typeof Int8Array !== 'undefined') { var T = Object.getPrototypeOf(Int8Array.prototype); if (T && !T.at) Object.defineProperty(T, 'at', { value: at, writable: true, configurable: true }); }
+  if (!Object.hasOwn) Object.hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  if (!String.prototype.replaceAll) String.prototype.replaceAll = function (a, b) { return String(this).split(a).join(b); };
+  /* Show any script error on screen, so problems on a TV or phone can be read and reported. */
+  window.__f2errs = [];
+  function show(msg) {
+    msg = String(msg || 'Unknown error').slice(0, 300);
+    if (window.__f2errs.indexOf(msg) >= 0) return; window.__f2errs.push(msg);
+    function put() {
+      var b = document.getElementById('f2err');
+      if (!b) {
+        b = document.createElement('div'); b.id = 'f2err';
+        b.setAttribute('role', 'alert');
+        b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#3a2228;color:#ffd3d6;border:1px solid #f0656b;border-radius:10px;padding:10px 12px;font:14px system-ui,sans-serif;line-height:1.4';
+        b.innerHTML = '<b>Ride Studio hit a problem in this browser.</b> Please send this text to the app admin:<div id="f2errList" style="margin-top:6px;word-break:break-word;font-family:monospace;font-size:12px"></div><div style="margin-top:6px;font-size:12px;opacity:.8" id="f2errUa"></div><button type="button" id="f2errX" style="margin-top:8px;padding:6px 12px;border-radius:8px;border:1px solid #f0656b;background:#20354b;color:#fff">Dismiss</button>';
+        document.body.appendChild(b);
+        document.getElementById('f2errX').onclick = function () { b.style.display = 'none'; };
+        document.getElementById('f2errUa').textContent = navigator.userAgent;
+      }
+      b.style.display = '';
+      document.getElementById('f2errList').textContent = window.__f2errs.join('\n');
+    }
+    if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+  }
+  window.addEventListener('error', function (e) { if (e && e.message && !/ResizeObserver/.test(e.message)) show(e.message + (e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : '')); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; var m = r && (r.message || r); if (m && !/AbortError|aborted/i.test(String(m))) show('Unhandled: ' + m); });
+})();
+</script>
 <script src="relay.js"></script>
 <meta name="apple-mobile-web-app-title" content="Ride Studio">
 <link rel="apple-touch-icon" sizes="180x180" href="https://ryanvitek17.github.io/Fluid2-Bike-Trainer/apple-touch-icon.png">
@@ -33,6 +66,7 @@ button.dangerfill{background:var(--red);border-color:var(--red);color:#fff}
 button.link{background:none;border:0;color:var(--blue);padding:4px}
 button.sm{padding:6px 10px;font-size:13px}
 button:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.vc:focus-visible{outline:3px solid #ffd75e!important;outline-offset:2px}
 nav button.active{outline:1px solid var(--blue);color:var(--blue)}
 main{max-width:1050px;margin:auto;padding:14px 14px calc(90px + var(--sab))}
 section{display:none}section.active{display:block}
@@ -695,7 +729,7 @@ const YOUTUBE_API_KEY = 'AIzaSyCmG0mNSTawBuUpQOsLqelWw_VxA27ydrk';
 /* ============================ Utilities ============================ */
 const $ = id => document.getElementById(id);
 const $$ = s => [...document.querySelectorAll(s)];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const nowIso = () => new Date().toISOString();
@@ -1979,8 +2013,9 @@ function fillSettings() {
   $('vCatList').innerHTML = S.vCats.map((c, i) => `<div class="catrow"><label><input type="checkbox" data-vc-on="${i}" ${c.on ? 'checked' : ''}><span style="min-width:0"><b>${esc(c.name)}</b><div class="q">${c.q ? 'Search: ' + esc(c.q) : 'Trending on YouTube'}</div></span></label><button class="sm" data-vc-up="${i}" aria-label="Move up">↑</button><button class="sm" data-vc-dn="${i}" aria-label="Move down">↓</button>${c.custom ? `<button class="sm danger" data-vc-del="${i}" aria-label="Delete">×</button>` : ''}</div>`).join('');
   fillEnvInfo(); renderBridgeCard();
 }
+function brBrowserName() { const u = navigator.userAgent, silk = u.match(/Silk\/([\d.]+)/), ch = u.match(/Chrome\/(\d+)/), sf = u.match(/Version\/([\d.]+).*Safari/); return (silk ? 'Silk ' + silk[1] + ' ' : '') + (ch ? 'Chrome ' + ch[1] : sf ? 'Safari ' + sf[1] : u.slice(0, 60)) + (/AFT/.test(u) ? ' (Fire TV)' : ''); }
 function fillEnvInfo() {
-  $('envInfo').innerHTML = `Sensors: <b>${BR.mode === 'bridge' ? 'Ride Studio Bridge' : 'direct Bluetooth'}</b>. Bluetooth in this browser: <b>${navigator.bluetooth ? 'available' : 'not available'}</b>. ` + (isIOS && BR.mode !== 'bridge' ? 'On iPhone use the Bluefy app or the bridge. ' : '') + `Cloud accounts: <b>${sb ? 'enabled' : 'not configured'}</b>.`;
+  $('envInfo').innerHTML = `Sensors: <b>${BR.mode === 'bridge' ? 'Ride Studio Bridge' : 'direct Bluetooth'}</b>. Bluetooth in this browser: <b>${navigator.bluetooth ? 'available' : 'not available'}</b>. ` + (isIOS && BR.mode !== 'bridge' ? 'On iPhone use the Bluefy app or the bridge. ' : '') + `Cloud accounts: <b>${sb ? 'enabled' : 'not configured'}</b>. Cloud relay: <b>${window.__f2relay ? 'loaded' : 'not loaded'}</b>.<br>Browser: <b>${esc(brBrowserName())}</b>${window.__f2errs && window.__f2errs.length ? ' · <span class="warn">' + window.__f2errs.length + ' error(s) on this page</span>' : ''}`;
 }
 function bindSet(id, fn) { $(id).addEventListener('change', e => { fn(e.target.value); saveSettings(); fillSettings(); renderAllDerived(); if (id === 'sWheel' || id === 'sTire') brPushWheel(); }); }
 bindSet('sName', v => S.displayName = v.trim().slice(0, 40));
